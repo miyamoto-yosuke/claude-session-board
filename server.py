@@ -27,6 +27,7 @@ import hashlib
 import json
 import os
 import re
+import socketserver
 import subprocess
 import sys
 import threading
@@ -1324,6 +1325,13 @@ class QuietServer(ThreadingHTTPServer):
         if isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)):
             return
         super().handle_error(request, client_address)
+
+    def server_bind(self):
+        """標準の HTTPServer.server_bind は、ここで socket.getfqdn(host) を呼ぶ（127.0.0.1 の名前を DNS に問い合わせる）。
+        その名前は使っていない。macOS では、この問い合わせが「ローカルネットワーク」の許可の表示を出し、押されるまで
+        待ち受けが始まらなかった（2026-12-29、実機）。問い合わせをやめ、名前はアドレスのままにする。"""
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
 
 def main():

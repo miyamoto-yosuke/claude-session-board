@@ -75,8 +75,9 @@ On Windows you can double-click `start-board.cmd`; on macOS, `start-board.comman
 
 Good to know:
 
-- **The first start on macOS** may show a system dialog asking for permission. The server waits until you
-  answer it, so `start.py` waits up to a minute and tells you to check for the dialog.
+- **The first start on macOS** used to show a "Local Network" permission dialog, and the server did not
+  listen until it was answered. The DNS lookup that caused it has been removed. If your system still shows a
+  dialog, `start.py` waits up to a minute and tells you to check for it.
 - **Cards appear right after installing**, even for sessions that ran before the hook was added: the board reads
   the recent Claude Code logs and shows those sessions as "estimated" (推定).
 - **The hook remembers which Python ran `install.py`.** If you remove or replace that Python, run

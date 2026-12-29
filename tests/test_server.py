@@ -302,6 +302,28 @@ class Stream(unittest.TestCase):
 
 
 
+class Bind(unittest.TestCase):
+    """起動のとき、名前の問い合わせ（DNS）をしない。macOS で、許可の表示が出て待ち受けが止まった。"""
+
+    def test_起動で_getfqdn_を呼ばない(self):
+        import socket
+        real = socket.getfqdn
+
+        def never(*a):
+            raise AssertionError("getfqdn を呼んだ")
+        socket.getfqdn = never
+        try:
+            httpd = server.QuietServer(("127.0.0.1", 0), server.Handler)
+        finally:
+            socket.getfqdn = real
+        try:
+            self.assertEqual(httpd.server_name, "127.0.0.1")
+            self.assertEqual(httpd.server_port, httpd.server_address[1])
+            self.assertGreater(httpd.server_port, 0)
+        finally:
+            httpd.server_close()
+
+
 class IsoTime(unittest.TestCase):
     def test_末尾が_Z_の時刻も読める(self):
         """会話ログの時刻は Z で終わる。Python 3.10 までの fromisoformat は Z を読めないので、置き換えてから読む"""
