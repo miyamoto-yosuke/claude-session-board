@@ -1,4 +1,4 @@
-// The Worker that serves the read-only copy of the board (see README, "a read-only copy for your phone").
+// The Worker that serves the read-only copy of the board (setup guide: remote/README.md).
 // セッションボードの写しを外から見るための Worker。
 // - Viewing: your own hostname (routes) + Cloudflare Access. The Worker also checks the login (JWT) and the email address itself.
 // - Pushing: the board on your machine (remote_push.py) posts to /push on workers.dev, checked with the secret PUSH_KEY.

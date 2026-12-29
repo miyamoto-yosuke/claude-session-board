@@ -151,10 +151,10 @@ notifies you, the same event shows up twice. The desktop panel (`mod/`) assumes 
 
 `remote/worker` is a Cloudflare Worker that stores the latest copy of the board in KV and shows it behind
 Cloudflare Access; `remote_push.py` pushes changes from your machine (outbound only — nothing connects in to
-your machine). Copy `remote/worker/wrangler.example.jsonc` to `wrangler.jsonc`, fill in the marked values, deploy,
-then run `remote/setup_key.py`. The copy contains your session names and task text, so keep it behind Access and
-list only your own email addresses. `snapshot/exclude.json` lists sessions and tasks whose text should be masked
-in the copy.
+your machine). The copy contains your session names, prompts, replies and task text, so it must stay behind
+Access with only your own email addresses allowed.
+
+**Step-by-step setup, what protects the copy, and how to check that it is closed: [remote/README.md](remote/README.md).**
 
 ## Contributing
 

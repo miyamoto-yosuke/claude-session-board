@@ -145,9 +145,9 @@ Claude のデスクトップアプリも通知を出す設定だと、同じ知�
 
 `remote/worker` は、ボードの最新の写しを KV に置き、Cloudflare Access の内側で見せる Worker です。
 `remote_push.py` が、PC から変化を送ります（PC から外へ送るだけで、外から PC へ入る道は作りません）。
-`remote/worker/wrangler.example.jsonc` を `wrangler.jsonc` に写し、★の値を埋めてデプロイし、`remote/setup_key.py` を実行します。
-写しにはセッションの名前とタスクの文が入るので、Access の内側に置き、自分のメールアドレスだけを許可してください。
-`snapshot/exclude.json` に挙げたセッションとタスクは、写しでは文を伏せます。
+写しには、セッションの名前・指示・応答・タスクの文が入ります。必ず Access の内側に置き、自分のメールアドレスだけを許可してください。
+
+**順を追った入れ方、写しを守っているもの、閉じていることの確かめ方は、[remote/README.ja.md](remote/README.ja.md) にあります。**
 
 ## 参加について
 
