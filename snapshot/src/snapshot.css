@@ -1,0 +1,21 @@
+/* 写しだけの見た目：注意書きの帯、「開く」のリンク、変える操作の部品を隠す決まり。色はボードの色の名前を使う */
+#snap-note { padding: 7px 16px; background: var(--leftover-bg); color: var(--leftover); font-size: 13px; border-bottom: 1px solid var(--line); }
+#snap-note b { font-weight: 700; }
+#snap-sched.quiet, #snap-sched.stale { font-weight: 700; }
+#snap-sched.stale { color: var(--attention, #b42318); }
+#open-ext, #notify, form.add, .secadd, .tw-hint, .keyhint, .undo, .send,
+[data-act="ack"], [data-act="ackmany"], [data-act="unack"], [data-act="hide"], [data-act="addopen"],
+[data-act="tidy"], [data-act="tidyday"], [data-act="tidyended"], [data-act="tidyall"], [data-act="tidyundo"],
+.ti:not([data-act="tcopy"]) { display: none !important; }
+.star, .tstar, .bolt, input[type="checkbox"] { pointer-events: none; }
+.snap-open { flex: none; display: inline-flex; align-items: center; min-height: 26px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--panel); color: var(--running); font-size: 12px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.snap-open:hover { border-color: var(--running); }
+.snap-open:focus-visible { outline: 2px solid var(--running); outline-offset: 1px; }
+/* コネクターから読むページの知らせ（読んでいる・届かない・許可が要る） */
+#snap-conn { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 7px 16px; background: var(--attention-bg); color: var(--attention);
+  font-size: 13px; font-weight: 600; border-bottom: 1px solid var(--line); }
+#snap-conn:empty { display: none; }
+#snap-conn button { min-height: 26px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--running);
+  font: inherit; font-size: 12px; cursor: pointer; }
+body[data-denied] > :not(header):not(#snap-note):not(#snap-conn) { display: none !important; }

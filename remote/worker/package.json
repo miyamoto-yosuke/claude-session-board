@@ -1,0 +1,17 @@
+{
+  "name": "session-board-remote",
+  "private": true,
+  "type": "module",
+  "description": "セッションボードの写しを、Cloudflare Access のログインをした人にだけ見せる Worker",
+  "scripts": {
+    "test": "node --test test/worker.test.mjs test/mcp.test.mjs",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "jose": "^6.2.16"
+  },
+  "devDependencies": {
+    "wrangler": "^4.155.0"
+  }
+}

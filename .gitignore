@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+snapshot/site/
+board-snapshot-site/
+node_modules/
+.wrangler/
+.dev.vars
+remote/worker/wrangler.jsonc

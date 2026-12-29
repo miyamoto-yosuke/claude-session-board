@@ -1,0 +1,135 @@
+# Session Board for Claude Code
+
+A local dashboard that shows, in one page, what every Claude Code session on your machine is doing —
+running, waiting for your permission, finished and waiting for you, or ended — and lets you keep a list
+of "next tasks" beside them.
+
+日本語の説明は [README.ja.md](README.ja.md) にあります。
+
+> **Status.** This is a personal tool that one person uses every day, published in case it is useful to
+> others. The screen text is in Japanese. It is developed on Windows, the test suite and a full
+> hook → server → restart round trip also pass on Linux, and macOS support is written but has not yet
+> been confirmed on a real Mac. Expect rough edges.
+
+## What it does
+
+- **One page for all sessions.** Sessions are grouped by whose turn it is: *your turn* (finished, asking a
+  question, waiting for permission), *Claude's turn* (running, working in the background), and *done*.
+- **Live.** Claude Code hooks record each state change; the page updates over server-sent events.
+- **Next tasks.** A task panel (now / later / per session), with stars, due dates and drag-and-drop.
+  Claude can add tasks for you from any session with `nexttask.py`.
+- **Notifications** when a session needs you (Windows tray icon; `osascript` on macOS; `notify-send` on Linux).
+- **Scheduled tasks** of the Claude desktop app are listed with their last result.
+- **Search**, per-project grouping, a one-line "what is it asking" summary, and a "tidy" tab for stale tasks.
+- **Optional, off by default:** a read-only copy you can open from a phone, served by a Cloudflare Worker
+  behind Cloudflare Access (`remote/`), and a panel for the Claude desktop app (`mod/`).
+
+Everything is local. The data lives in `~/.claude/status/board.db` and nothing is sent anywhere unless you
+set up the optional remote copy yourself.
+
+## Requirements
+
+- Claude Code
+- Python 3.9 or later (standard library only — nothing to `pip install`; tested with 3.10 and 3.12)
+- git (the server serves the committed version of the page, so half-edited files never reach the live board)
+
+## Install
+
+```sh
+git clone https://github.com/miyamoto-yosuke/claude-session-board.git ~/.claude/session-board
+cd ~/.claude/session-board
+python3 install.py        # Windows: py -3 install.py
+```
+
+`install.py` adds the board's hook to `~/.claude/settings.json` (it writes a time-stamped backup of the file
+first). From then on the board starts by itself the first time any Claude Code session starts.
+
+Open the board:
+
+```sh
+python3 start.py          # starts the server if needed and opens http://127.0.0.1:4777/
+```
+
+On Windows you can double-click `start-board.cmd`; on macOS, `start-board.command`.
+
+To let Claude add tasks for you, put something like this in your `~/.claude/CLAUDE.md`:
+
+```
+When I ask you to "add a next task", run:
+python3 ~/.claude/session-board/nexttask.py add "<the task>"
+```
+
+## Uninstall
+
+```sh
+python3 install.py --uninstall     # removes only this board's hooks
+```
+
+Then delete the folder, and `~/.claude/status/` if you do not want to keep the data.
+
+## Settings
+
+| Environment variable | Meaning | Default |
+|---|---|---|
+| `SESSION_BOARD_PORT` | Port of the local server | `4777` |
+| `SESSION_BOARD_DIR` | Where the database and logs live | `~/.claude/status` |
+| `SESSION_BOARD_APP_DATA` | Folder(s) where the Claude desktop app keeps its data, if it is not found automatically | per OS |
+| `SESSION_BOARD_SKIP` | Set it in a session you do not want on the board | unset |
+
+The Claude desktop app's data is looked for in `%LOCALAPPDATA%\Claude-Data\*` and `%APPDATA%\Claude` on Windows,
+`~/Library/Application Support/Claude` on macOS, and `~/.config/Claude` on Linux. The board only reads it
+(session titles, links to open a session, scheduled tasks). Without it the board still works from the hooks alone.
+
+## How it works
+
+| File | Role |
+|---|---|
+| `hook.py` | Called by Claude Code hooks; records state changes in the database. Never blocks or fails a session. |
+| `server.py` | The local server (Python standard library only), bound to `127.0.0.1`. |
+| `board.html`, `board.css`, `js/` | The page. |
+| `placing.py` | The one place that decides which column a session goes to. |
+| `osdep.py` | Everything that differs between Windows, macOS and Linux. |
+| `nexttask.py` | Command-line access to the task list. |
+| `install.py` | Registers / removes the hooks. |
+| `start.py`, `restart.py` | Start the server and open the page; restart the server after changing Python files. |
+| `check.py`, `tests/` | Checks run before each commit (`python3 check.py`). |
+| `snapshot/`, `remote_push.py`, `remote/` | Optional read-only copy on Cloudflare. |
+| `mod/` | Optional panel for the Claude desktop app. |
+
+The server listens on localhost only and has no login: anyone who can run programs as you on this machine can
+read the board. Do not expose the port to a network.
+
+## Changing it
+
+```sh
+python3 dev_board.py      # a trial board on port 4778 that shows your working files with a copy of the data
+python3 check.py          # syntax, page scripts and tests; also runs as the pre-commit check
+git commit                # the live board serves the committed page, so a commit is what "deploys" a page change
+python3 restart.py        # only after changing Python files
+```
+
+The desktop panel is experimental: point the `CLAUDE_CODE_PLUGIN_DIRS` environment variable (the `env` block of
+`~/.claude/settings.json`) at the `mod` folder to load it.
+
+Known limits: on macOS and Linux a notification is shown but there is no tray icon with counts, and clicking the
+notification does not open the board. The desktop panel (`mod/`) assumes port 4777.
+
+## Optional: a read-only copy for your phone
+
+`remote/worker` is a Cloudflare Worker that stores the latest copy of the board in KV and shows it behind
+Cloudflare Access; `remote_push.py` pushes changes from your machine (outbound only — nothing connects in to
+your machine). Copy `remote/worker/wrangler.example.jsonc` to `wrangler.jsonc`, fill in the marked values, deploy,
+then run `remote/setup_key.py`. The copy contains your session names and task text, so keep it behind Access and
+list only your own email addresses. `snapshot/exclude.json` lists sessions and tasks whose text should be masked
+in the copy.
+
+## Contributing
+
+Issues and pull requests are welcome, but this is maintained in spare time around one person's workflow, so
+responses may be slow and not every request will fit.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
+
+This project is not affiliated with or endorsed by Anthropic. "Claude" and "Claude Code" are trademarks of Anthropic.

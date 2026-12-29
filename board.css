@@ -1,0 +1,533 @@
+:root {
+  --bg: #f6f6f4; --panel: #ffffff; --text: #1d1d1b; --muted: #6b6b66; --line: #e3e2dd;
+  --running: #2f6fdb; --running-bg: #e8f0fd;
+  --attention: #b91c1c; --attention-bg: #fde8e8;
+  --ask: #c2410c; --ask-bg: #fdeee5;
+  --idle: #15803d; --idle-bg: #e7f5ec;
+  --ended: #6b6b66; --ended-bg: #efefec;
+  --leftover: #a16207; --leftover-bg: #fbf3dc;
+  --drop: #2f6fdb33;
+  --soft: #5f5f5a;  /* ふつうのタスクの文字（地の文。強調したものとの差を付けるため、少し下げる） */
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;  /* チェックボックスなどの部品も暗くする */
+    --bg: #161615; --panel: #212120; --text: #ecebe7; --muted: #9b9a94; --line: #34332f;
+    --running: #7aa7f5; --running-bg: #1e2a40;
+    --attention: #f87171; --attention-bg: #3b1a1a;
+    --ask: #f59e6b; --ask-bg: #3a2418;
+    --idle: #5fcf8a; --idle-bg: #1b3325;
+    --ended: #9b9a94; --ended-bg: #2a2a28;
+    --leftover: #e3b74f; --leftover-bg: #3a3018;
+    --drop: #7aa7f540;
+    --soft: #b0afa9;
+  }
+}
+/* セッション名の色：案件（同じ仕事）ごとに決まった 1 色。状態の色（青・橙・赤・緑・黄）と紛れない色だけを使う */
+:root { --p0: #0f766e; --p1: #7e22ce; --p2: #be185d; --p3: #8a4b12; --p4: #4338ca; --p5: #4d7c0f; --p6: #0e7490; --p7: #a21caf; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --p0: #2dd4bf; --p1: #c084fc; --p2: #f472b6; --p3: #d6a06a; --p4: #a5b4fc; --p5: #a3e635; --p6: #67e8f9; --p7: #e879f9; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 14px/1.5 "Segoe UI", "Yu Gothic UI", "Hiragino Sans", "Meiryo", sans-serif; }
+header { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 16px; }
+h1 { font-size: 17px; margin: 0; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.spacer { flex: 1; }
+.conn { font-size: 12px; color: var(--muted); }
+.conn.ok::before { content: "●"; color: var(--idle); margin-right: 4px; }
+.conn.ng::before { content: "●"; color: var(--attention); margin-right: 4px; }
+button { font: inherit; font-size: 12px; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 6px; padding: 3px 9px; cursor: pointer; }
+button:hover { border-color: var(--muted); }
+button:disabled { opacity: .45; cursor: default; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; padding: 16px; align-items: start; }
+@media (max-width: 999px) {
+  main { grid-template-columns: minmax(0, 1fr); }
+  /* 幅が狭いとき（アプリ横の欄など）は、タスク欄を「帯」にして、いま動いているもののすぐ下に置く。主役はセッションなので、
+     高さは件数だけで決まり（1行26px × 最大5行）、すべて表示でもリストの中でスクロールしてページは伸ばさない */
+  main > #tasks { order: 1; position: static; max-height: none; }
+  /* いま動いているものは、タスクの帯より上に置く（#board の箱を無いものとして、中の区画を直接並べる） */
+  main > #board { display: contents; }
+  #board > * { order: 2; min-width: 0; margin: 0; }
+  #board > #casebar, #board > #now-lane, #board > #tidy-lane { order: 0; }
+  ul.tw.all { max-height: 260px; overflow-y: auto; }
+}
+section { margin-bottom: 20px; }
+h2 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; display: flex; gap: 6px; align-items: baseline; }
+h2 .n { font-weight: 400; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; }
+.empty { color: var(--muted); font-size: 12px; padding: 4px 0 8px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--c); border-radius: 8px;
+  padding: 8px 10px 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.card.drop { outline: 2px dashed var(--running); background: var(--drop); }
+.card.flash, .row.flash { animation: flash 1.6s ease-out; }
+@keyframes flash { 0%, 50% { box-shadow: 0 0 0 3px var(--running); } 100% { box-shadow: 0 0 0 0 transparent; } }
+.k-running { --c: var(--running); --cb: var(--running-bg); }
+.k-attention { --c: var(--attention); --cb: var(--attention-bg); }
+.k-idle { --c: var(--idle); --cb: var(--idle-bg); }
+.k-ended { --c: var(--ended); --cb: var(--ended-bg); }
+.k-leftover { --c: var(--leftover); --cb: var(--leftover-bg); }
+/* 完了のまま待たせている時間：15分で黄、60分で赤 */
+.t-warn { --c: var(--leftover); --cb: var(--leftover-bg); }
+.t-alert { --c: var(--attention); --cb: var(--attention-bg); }
+.k-parked { --c: var(--ended); --cb: var(--ended-bg); }
+.row1 { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.lead { display: flex; align-items: center; gap: 6px; }
+.stars { display: inline-flex; }
+.star { border: none; background: none; padding: 0 1px; font-size: 15px; line-height: 1; color: var(--muted); opacity: .45; }
+.star.on { color: #e0a100; opacity: 1; }
+.star:hover { opacity: 1; }
+.badge { background: var(--cb); color: var(--c); font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
+.time { color: var(--muted); font-size: 12px; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.row1 .lead { flex: none; }
+.card h3 { margin: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proj { color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.proj .pname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+/* ---- 案件（同じ仕事のセッション）：件数の印を押すと、その案件だけに絞る ---- */
+.casechip { flex: none; border: 1px solid var(--line); background: none; color: var(--muted); border-radius: 999px; padding: 0 7px;
+  font-size: 11px; line-height: 17px; white-space: nowrap; }
+.casechip:hover { color: var(--running); border-color: var(--running); }
+#case-sel { font: inherit; font-size: 12px; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 6px; padding: 3px 6px; max-width: 230px; cursor: pointer; }
+#case-sel.on { border-color: var(--running); color: var(--running); font-weight: 600; }
+/* 検索欄：入れている間は枠を青に。合った件数を横に出す */
+.qbox { display: inline-flex; align-items: center; gap: 6px; }
+#q { font: inherit; font-size: 12px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+  padding: 3px 8px; width: 200px; }
+#q:focus { outline: none; border-color: var(--running); }
+#q.on { border-color: var(--running); background: var(--running-bg); font-weight: 600; }
+#q-n { font-size: 12px; color: var(--running); white-space: nowrap; }
+/* 試し用のボード（dev_board.py）：本物と見分けられるように、見出しに印を出す */
+body.dev header { box-shadow: inset 0 4px 0 #a21caf; }
+body.dev h1::after { content: "試し用"; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: #a21caf; color: #fff; font-size: 11px; vertical-align: middle; }
+mark.qm { background: #fde047; color: #1d1d1b; border-radius: 2px; padding: 0 1px; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) mark.qm { background: #ca8a04; color: #161615; } }.casebar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; background: var(--running-bg); border: 1px solid var(--running);
+  border-radius: 8px; padding: 6px 12px; margin-bottom: 14px; font-size: 13px; }
+.casebar[hidden] { display: none; }
+.casebar .cname { font-weight: 700; }
+.detail { font-size: 12px; font-family: Consolas, "Cascadia Mono", monospace; color: var(--text); background: var(--bg);
+  border-radius: 4px; padding: 2px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hint { font-size: 12px; color: var(--muted); border-left: 2px solid var(--line); padding-left: 8px; white-space: pre-wrap;
+  max-height: 4.6em; overflow: hidden; cursor: pointer; }
+.hint.open { max-height: none; }
+/* 応答の文の Markdown（mdHtml）：見出し・太字・コード・リンク・区切り線だけを整える */
+.hint b { color: var(--text); }
+.hint b.mh { font-size: 1.08em; }
+.hint code, .hint .mcode { font-family: Consolas, "Cascadia Mono", monospace; font-size: .95em; background: var(--bg); border-radius: 3px; padding: 0 3px; }
+.hint .mcode { display: inline-block; min-width: 100%; box-sizing: border-box; white-space: pre-wrap; }
+.hint .mlink { text-decoration: underline dotted; text-underline-offset: 2px; }
+.hint .mhr { display: block; border-top: 1px solid var(--line); }
+ul.tasks { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+ul.tasks li { display: flex; align-items: flex-start; gap: 6px; padding: 2px 4px; border-radius: 4px; cursor: grab; }
+ul.tasks li:hover { background: var(--bg); }
+ul.tasks li.done .ctext { text-decoration: line-through; color: var(--muted); }
+ul.tasks li .ctext { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+ul.tasks li .ctext.open { white-space: pre-wrap; word-break: break-word; }
+/* 2行以上のタスク：一覧では1行目だけ出し、続きがあることを示す */
+.more { color: var(--muted); margin-left: 4px; font-size: 11px; }
+ul.tasks li input[type=checkbox] { margin-top: 3px; }
+/* タスクの操作アイコンと星：ふだんは隠し、マウスを乗せた行にだけ出す（星は付いていれば常に出す） */
+.ttools { display: none; flex: none; align-items: center; gap: 1px; }
+li:hover > .ttools, li:hover > .tw-row > .ttools { display: inline-flex; }
+.ti { border: none; background: none; padding: 2px; line-height: 0; color: var(--muted); border-radius: 4px; }
+.ti:hover { color: var(--text); background: var(--line); }
+.ti.danger:hover { color: var(--attention); }
+.tstars { display: none; flex: none; }
+.tstars.set, li:hover > .tstars, li:hover > .tw-row > .tstars { display: inline-flex; }
+.tstars .tstar { padding: 0 1px; font-size: 13px; }
+.twrap { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }
+.twrap .tw-text { flex: 1; }
+.ttools.over { position: absolute; right: 0; top: 50%; transform: translateY(-50%); padding-left: 28px;
+  background: linear-gradient(to right, transparent, var(--bg) 24px); }
+.twrap:hover .ttools.over { display: inline-flex; }
+.ttools.over .tstars { display: inline-flex; }
+ul.tasks li .x { visibility: hidden; border: none; background: none; color: var(--muted); padding: 0 4px; }
+ul.tasks li:hover .x { visibility: visible; }
+form.add textarea { display: block; resize: none; overflow: hidden; max-height: 104px; line-height: 1.45; width: 100%; font: inherit; font-size: 13px; color: var(--text); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
+form.add textarea:focus { outline: none; border-color: var(--running); overflow-y: auto; }
+form.add textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.actions { display: flex; gap: 12px; align-items: center; }
+.actions .plus { color: var(--running); font-weight: 600; }
+.hint { max-height: 3.1em; }
+/* ---- タスク欄（今やる／あとで）。パネルのタスク欄と同じ中身 ---- */
+#tasks { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; position: sticky; top: 64px;
+  display: flex; flex-direction: column; gap: 6px; max-height: calc(100vh - 80px); overflow: auto; }
+/* 1段目：[タブ] [追加欄] [⚡] [▾]。右カラム（320px）では追加欄が2段目に回る */
+.tw-top { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 8px; }
+.tw-top .seg { flex: none; }
+.tw-top form.add { flex: 1 1 200px; min-width: 0; }
+#tw-add { height: 30px; }
+/* 追加欄：フォーカスしていない間は、下書きがあっても1行。フォーカス中だけ最大5行まで伸びる */
+#tw-add:not(:focus) { height: 30px !important; white-space: nowrap; overflow: hidden; }
+.tw-hint { display: none; font-size: 11px; color: var(--muted); padding: 2px 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+form.add:focus-within .tw-hint { display: block; }
+.tw-tools { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 30px; margin-left: auto; }
+.fold { border: none; background: none; padding: 0 4px; color: var(--muted); font-size: 14px; line-height: 1; }
+.fold:hover { color: var(--text); }
+#tasks.folded .tw-body, #tasks.folded #tw-meter { display: none; }
+.tw-body { display: flex; flex-direction: column; gap: 4px; min-height: 0; }
+@media (min-width: 1000px) {
+  /* 右カラム：見出しと追加欄は固定、リストだけスクロール */
+  .tw-body { flex: 1 1 auto; }
+  ul.tw.all { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+}
+.seg { display: inline-flex; background: var(--bg); border-radius: 8px; padding: 2px; gap: 2px; }
+.seg button { border: none; background: none; border-radius: 6px; padding: 3px 10px; font-weight: 600; color: var(--muted); }
+.seg button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .1); }
+.seg .n { font-weight: 400; margin-left: 5px; color: var(--muted); }
+.link { border: none; background: none; padding: 0; color: var(--muted); font-size: 12px; }
+.link:hover { color: var(--text); text-decoration: underline; }
+ul.tw { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0; }
+ul.tw li { border-radius: 6px; padding: 0 4px; }
+ul.tw li:hover, ul.tw li.open { background: var(--bg); }
+.tw-row { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 26px; }
+.tw-row input[type=checkbox] { margin: 0; flex: none; }
+.tw-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+li.done .tw-text { text-decoration: line-through; color: var(--muted); }
+/* 日付つきタスク（文の先頭に日付）：今日・明日・過ぎたものにだけ印を出す（先の日付は文に書いてあるので出さない） */
+.day { flex: none; font-size: 11px; font-weight: 700; padding: 0 7px; border-radius: 999px; white-space: nowrap;
+  background: var(--ended-bg); color: var(--muted); }
+.day.today { background: var(--ask-bg); color: var(--ask); }
+.day.over { background: var(--attention-bg); color: var(--attention); }
+.where { flex: none; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  border: none; background: none; padding: 0; font-size: 11px; color: var(--muted); }
+.where:hover { color: var(--running); text-decoration: underline; }
+.tstar { flex: none; border: none; background: none; padding: 0 2px; font-size: 14px; line-height: 1; color: var(--muted); opacity: .45; }
+.tstar.on { color: #e0a100; opacity: 1; }
+.tstar:hover { opacity: 1; }
+.tw-full { font-size: 12px; white-space: pre-wrap; word-break: break-word; padding: 2px 0 4px 22px; max-height: 110px; overflow-y: auto; }
+.tw-menu { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 0 2px 22px; }
+.tw-menu .danger { color: var(--attention); }
+.tw-edit { flex: 1; min-width: 0; display: block; resize: none; overflow: hidden; line-height: 1.45; font: inherit; font-size: 13px; color: var(--text); background: var(--panel);
+  border: 1px solid var(--running); border-radius: 6px; padding: 2px 6px; outline: none; }
+.tw-empty { color: var(--muted); font-size: 12px; padding: 2px 4px; line-height: 18px; }
+.tw-foot { display: flex; gap: 12px; align-items: center; font-size: 12px; color: var(--muted); min-height: 18px; padding-left: 4px; }
+.tw-foot:empty { display: none; }
+/* 今日の整理：判断が要るタスクのうち、いちばん急ぐ3件。整理タブへ行かなくても、ここで片付けられる */
+#tw-tidy { margin: 8px 0 4px; padding: 6px 8px 8px; border: 1px solid var(--line); border-left: 3px solid var(--attention); border-radius: 6px; background: var(--bg); }
+#tw-tidy[hidden] { display: none; }
+#tasks.folded #tw-tidy { display: none; }
+.tc-head { display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
+.tc-head b { font-weight: 700; }
+.tc-head .n { color: var(--muted); }
+.tc-head .alert { padding: 0 7px; border-radius: 999px; font-size: 11px; font-weight: 700; background: var(--attention-bg); color: var(--attention); }
+.tc-head .spacer { flex: 1; }
+.tc-head .fold { border: 0; background: none; padding: 0 2px; cursor: pointer; color: var(--muted); font-size: 12px; }
+.tc { padding: 6px 0 2px; border-top: 1px solid var(--line); margin-top: 6px; }
+.tc-text { font-size: 13px; line-height: 1.45; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tc-text.open { white-space: pre-wrap; overflow-wrap: anywhere; }
+.tc-why { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.tc-why b { font-weight: 600; color: var(--text); margin-right: auto; }
+.tc-why b.hot { color: var(--attention); }
+.tc-acts, .tw-overacts { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.tc-acts button, .tc-bulk button, .tw-overacts button { font-size: 12px; padding: 2px 8px; white-space: nowrap; }
+.tc.decided .tc-text, .tc.decided .tc-why b { color: var(--muted); }
+.tc-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; }
+.tc .tri-day, li .tri-day { padding: 4px 0 2px; }
+/* 日付を過ぎたタスク：その場で片付けられるように、操作を行の下に出す */
+.tw-overacts { padding: 0 0 3px 22px; font-size: 12px; color: var(--attention); }
+.tw-foot { flex-wrap: wrap; }
+ul.donelist { flex: 1 1 100%; max-height: 160px; overflow-y: auto; margin: 2px 0 0; }
+ul.donelist li .tw-text { text-decoration: line-through; color: var(--muted); }
+ul.donelist li .when { flex: none; font-size: 11px; color: var(--muted); white-space: nowrap; }
+#tasks.drop { outline: 2px dashed var(--running); background: var(--drop); }
+/* ⚡ 余力タスク：印・▶・残量メーター */
+.spare { flex: none; display: inline-flex; align-items: center; gap: 4px; }
+.spare .bolt { border: none; background: none; padding: 0 1px; font-size: 13px; line-height: 1; }
+.spare .send { border: 1px solid var(--idle); color: var(--idle); background: var(--idle-bg); border-radius: 999px; padding: 0 8px; font-size: 11px; font-weight: 700; }
+.spare .send.retry { border-color: var(--attention); color: var(--attention); background: var(--attention-bg); }
+.spare .state { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.spare .state.ok { color: var(--idle); font-weight: 600; }
+.spare .confirm { font-size: 11px; padding: 0 6px; }
+.spare .confirm.go { border-color: var(--idle); color: var(--idle); font-weight: 700; }
+.tw-err { font-size: 12px; color: var(--attention); padding: 2px 0 2px 22px; }
+/* Fable 待ち：タブの印（使えるようになったら緑の点）・行の印・コピー */
+.seg button.ready::before { content: "●"; color: var(--idle); font-size: 9px; margin-right: 4px; vertical-align: 1px; }
+.fable-mark { flex: none; border: none; border-radius: 999px; padding: 0 7px; font-size: 11px; font-weight: 700; background: var(--ended-bg); color: var(--muted); }
+.fable-mark.ready { background: var(--idle-bg); color: var(--idle); }
+.tcopy { flex: none; border: 1px solid var(--idle); color: var(--idle); background: var(--idle-bg); border-radius: 999px; padding: 0 8px; font-size: 11px; font-weight: 700; }
+.ti.word { font-size: 11px; font-weight: 600; width: auto; padding: 0 4px; }
+.chip-bolt { border: none; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 600; background: var(--ended-bg); color: var(--muted); }
+.chip-bolt.on { background: var(--running-bg); color: var(--running); }
+.chip-bolt.good { background: var(--idle-bg); color: var(--idle); }
+.meter { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; white-space: nowrap; font-size: 12px; color: var(--muted); }
+.meter .bar { flex: 1; min-width: 32px; max-width: 140px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.meter .bar i { display: block; height: 100%; background: var(--muted); }
+.meter.good { color: var(--idle); font-weight: 600; }
+.meter.good .bar i { background: var(--idle); }
+.meter:empty { display: none; }
+/* 並べ替え：差し込む位置に線 */
+li.drop-before { box-shadow: inset 0 2px 0 var(--running); }
+li.drop-after { box-shadow: inset 0 -2px 0 var(--running); }
+details summary { cursor: pointer; font-size: 13px; color: var(--muted); font-weight: 600; margin-bottom: 8px; }
+.toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg);
+  padding: 6px 14px; border-radius: 6px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.toast.show { opacity: 1; }
+.undo { position: fixed; bottom: 16px; left: 50%; transform: translate(-50%, 12px); display: flex; gap: 14px; align-items: center;
+  max-width: calc(100vw - 32px); background: var(--text); color: var(--bg); padding: 7px 14px; border-radius: 8px; font-size: 13px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .2); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 10; }
+.undo.show { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+.undo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.undo .link { color: #7aa7f5; font-weight: 700; font-size: 13px; flex: none; }
+ul.tw li .x { visibility: hidden; flex: none; border: none; background: none; color: var(--muted); padding: 0 2px; }
+ul.tw li:hover .x { visibility: visible; }
+ul.tw li .x:hover, ul.tasks li .x:hover { color: var(--attention); }
+/* ---- いま動いているもの（いちばん上）と、これまでの応答（日付ごとに新しい順） ---- */
+section.lane > h2 { font-size: 15px; color: var(--text); margin-bottom: 2px; }
+.sub { font-size: 12px; color: var(--muted); margin: 0 0 8px; }
+.subhead { font-size: 12px; color: var(--muted); font-weight: 600; margin: 12px 0 6px; }
+.k-ask { --c: var(--ask); --cb: var(--ask-bg); }
+.askline { font-size: 14px; font-weight: 600; line-height: 1.5; margin: 2px 0 0; }
+ul.asks { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 1px; font-size: 13px; }
+ul.asks li { display: flex; gap: 6px; align-items: baseline; }
+ul.asks li::before { content: "・"; color: var(--muted); flex: none; }
+.hint.full { display: none; }
+.hint.full.open { display: block; color: var(--muted); }
+.row > button:not(.link) { flex: none; }
+button.primary { background: var(--text); color: var(--panel); border-color: var(--text); font-weight: 600; }
+button.primary:hover { opacity: .85; }
+.hint.open { max-height: none; }
+.rows { display: flex; flex-direction: column; gap: 4px; }
+.row { display: flex; align-items: center; gap: 8px; padding: 5px 10px; background: var(--panel); border: 1px solid var(--line);
+  border-left: 4px solid var(--c); border-radius: 8px; min-width: 0; cursor: pointer; }
+.row:hover { border-color: var(--muted); border-left-color: var(--c); }
+.row.drop { outline: 2px dashed var(--running); background: var(--drop); }
+/* 行の星：そのまま押して付け外しできる。付いていない星は、ふだんは1つ目だけを薄く出し、行にマウスを乗せる・選ぶと3つ出す */
+.row .stars { flex: none; }
+.row .star { width: 15px; height: 24px; padding: 0; font-size: 14px; }
+.row .star:not(.on) { visibility: hidden; opacity: .55; }
+.row .stars:not(:has(.on)) .star:first-child { visibility: visible; opacity: .3; }
+.row:hover .star, .row.sel .star, .row:focus-within .star { visibility: visible; }
+.row:hover .star:not(.on), .row.sel .star:not(.on) { opacity: .55; }
+.row .star:not(.on):hover { opacity: 1; color: #e0a100; }
+@media (pointer: coarse) { .row .star { visibility: visible; } }
+/* 行の読む順：セッション名（小さく。同じ案件のまとまりの目印）→ 作業名（太く。見分ける主役）→ 要約 */
+.row .rname { flex: 0 1 150px; min-width: 60px; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .rtopic { flex: 0 1 280px; min-width: 100px; font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .rname.only, #auto-lane .rname { flex: 0 1 260px; font-weight: 600; font-size: 13px; color: var(--text); }  /* 作業名がまだ無い */
+/* これまでの応答：色は付けない（目印は参考なので、目立たせない）。済みは、その場で薄くする */
+.k-past { --c: var(--muted); --cb: var(--ended-bg); }
+.row.k-past { border-left: 1px solid var(--line); padding-left: 13px; }
+.row.k-past:hover { border-left-color: var(--muted); }
+.rclock { flex: none; width: 38px; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rmark { flex: none; min-width: 42px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.row.done { background: var(--bg); }
+.row.done .rtopic, .row.done .rname.only { font-weight: 400; color: var(--muted); }
+.dayhead { font-size: 13px; font-weight: 700; padding: 12px 2px 2px; }
+.dayhead:first-child { padding-top: 2px; }
+.dayhead span { margin-left: 6px; font-size: 12px; font-weight: 400; color: var(--muted); }
+/* まとめて済み（日・3日より前・案件）。ふだんは目立たせず、見出しに乗せたときに濃くする */
+.dayhead .bulk, .bulkbar .bulk { margin-left: 10px; font-size: 12px; font-weight: 400; opacity: .6; }
+.dayhead:hover .bulk, .bulkbar .bulk:hover, .bulk:focus-visible { opacity: 1; }
+.bulkbar { padding: 6px 2px 0; font-size: 12px; color: var(--muted); }
+.ackednote { padding: 10px 2px 2px; font-size: 12px; color: var(--muted); }
+.keyhint { margin-left: 10px; font-size: 11px; font-weight: 400; color: var(--muted); }
+@media (max-width: 999px) { .keyhint { display: none; } }
+/* キーで選んでいる行（3列でないとき）。3列のときは .sel */
+#board .cur { outline: 2px solid var(--running); outline-offset: -2px; }
+#star-seg { margin-left: 12px; vertical-align: middle; }
+#star-seg button { font-size: 12px; padding: 1px 9px; }
+#now-lane { margin-bottom: 14px; }
+#now-lane > h2 { margin-bottom: 6px; }
+.askline.now { font-weight: 400; }
+.tw-who .where b { margin-left: 8px; color: var(--text); font-weight: 600; }
+.row .rsum { flex: 1 1 0; min-width: 0; font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .rtasks { flex: none; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.row .time { flex: none; }
+.row .link { flex: none; }
+.row .rbtns { flex: none; display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.row .rbtns:empty { display: none; }
+.dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--running); animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
+/* 実行中のうち、しばらく動きのないもの（QUIET 秒、フックの知らせが無い）：点を止めて輪にし、文を薄くする。動いているものが目に入るように */
+.row.quiet .dot { animation: none; background: transparent; box-shadow: inset 0 0 0 2px var(--running); opacity: .55; }
+.row.quiet .rsum, .row.quiet .time { opacity: .6; }
+/* 狭い幅では、要約の文を2行目に回す（時刻やボタンに押されて読めなくなるため） */
+@media (max-width: 899px) {
+  .row { flex-wrap: wrap; row-gap: 2px; }
+  .row .rname, .row .rname.only { flex: 1 1 40%; }
+  .row .rtopic { flex: 1 1 100%; order: 8; white-space: normal; }
+  .row .rsum { flex: 1 1 100%; order: 9; }
+}
+#older-wrap, #autoend-wrap { margin-top: 10px; }
+/* ---- 自動タスク（アプリのスケジュール実行）：状態・名前・予定・前回の結果・前回と次回の時刻 ---- */
+.autosum { font-size: 12px; font-weight: 400; color: var(--muted); margin-left: 4px; }
+.asched { flex: none; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.atimes { flex: none; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.anote { font-size: 13px; margin: 2px 0 0; }
+.ameta { font-size: 12px; color: var(--muted); }
+ul.aruns { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; font-size: 12px; }
+ul.aruns li { display: flex; gap: 8px; align-items: baseline; min-width: 0; padding: 1px 4px; border-radius: 4px; }
+ul.aruns li[data-act] { cursor: pointer; }
+ul.aruns li[data-act]:hover { background: var(--bg); }
+ul.aruns .rwhen { flex: none; width: 96px; color: var(--muted); white-space: nowrap; }
+ul.aruns .rlabel { flex: none; min-width: 64px; font-weight: 700; color: var(--c); white-space: nowrap; }
+ul.aruns .rtext { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.chip { border: none; cursor: pointer; }
+/* ---- タブ（セッション｜自動タスク）：見ている側だけを出す。タスク欄はどちらでも出す ---- */
+header .seg { background: var(--ended-bg); }
+header .seg button { font-size: 13px; padding: 3px 12px; }
+header .seg .alert { margin-left: 6px; padding: 0 7px; border-radius: 999px; font-size: 11px; font-weight: 700;
+  background: var(--attention-bg); color: var(--attention); }
+body[data-view="auto"] .sess-only, body[data-view="auto"] #case-sel { display: none; }
+body:not([data-view="auto"]) #auto-lane { display: none; }
+body[data-view="tidy"] .sess-only, body[data-view="tidy"] #case-sel { display: none; }
+body:not([data-view="tidy"]) #tidy-lane { display: none; }
+/* ---- 整理：判断が要るタスクを、理由ごとにまとめて1件ずつ片付ける ---- */
+.tri-head { display: flex; align-items: baseline; gap: 8px; margin: 18px 2px 6px; font-size: 14px; font-weight: 700; }
+.tri-head .n, .tri-head .tip { font-size: 12px; font-weight: 400; color: var(--muted); }
+.tri-head .tip { flex: 1; min-width: 0; }
+.tri-head button { flex: none; }
+.tri { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; padding: 8px 12px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 6px; }
+.tri-text { font-size: 14px; line-height: 1.5; cursor: pointer; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.tri-text.open { display: block; white-space: pre-wrap; }
+.tri-why { font-size: 12px; line-height: 1.6; color: var(--muted); margin-top: 1px; }
+.tri-why b { font-weight: 600; color: var(--text); }
+.tri-why b.hot { color: var(--attention); }
+.tri-why .where { max-width: 360px; vertical-align: bottom; }
+.tri-acts { display: flex; gap: 4px; align-items: center; min-height: 30px; }  /* 片付けても行の高さを変えない（下の行のボタンが動くと押し間違える） */
+.tri-acts button { font-size: 12px; padding: 4px 9px; white-space: nowrap; }
+.tri-day { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); padding-top: 4px; }
+.tri-day input { font: inherit; font-size: 13px; padding: 3px 8px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+.tri.decided { background: none; }
+.tri.decided .tri-text, .tri.decided .tri-why b { color: var(--muted); }
+.tri.decided .tri-acts { font-size: 12px; color: var(--muted); gap: 10px; }
+@media (max-width: 1399px) {
+  .tri { grid-template-columns: minmax(0, 1fr); }
+  .tri-acts { flex-wrap: wrap; }
+}
+#auto-lane .rname { flex-basis: 340px; }
+#tw-stack { display: none; }
+.tw-who { padding: 5px 4px 0 !important; background: none !important; }
+.tw-who .where { max-width: 100%; display: block; }
+.tw-sec .more { margin: 2px 0 0 26px; }
+#tw-stack[hidden], .tw-sec .meter[hidden] { display: none !important; }
+.tw-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.tw-sechead { display: flex; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 1; background: var(--panel);
+  border-bottom: 1px solid var(--line); padding: 2px 4px 3px; margin-bottom: 3px; }
+.tw-sechead button { border: none; background: none; padding: 2px 4px; color: var(--muted); }
+.tw-sechead button:hover { color: var(--text); }
+.tw-sechead .secname { font-size: 13px; font-weight: 700; color: var(--text); padding-left: 0; }
+.tw-sechead .secname .n { font-weight: 400; color: var(--muted); margin-left: 6px; }
+.tw-sechead .secadd { margin-left: auto; font-size: 12px; }
+.tw-sec .meter { padding: 2px 4px 4px; }
+.secform form.add { padding: 4px 0 6px; }
+ul.tw li.added { background: var(--running-bg); box-shadow: inset 3px 0 0 var(--running); }
+.tw-sec.drop { outline: 2px dashed var(--running); outline-offset: 2px; border-radius: 6px; background: var(--drop); }
+.tw-sec.flash { animation: flash 1.4s ease-out; border-radius: 6px; }
+/* ---- タスク欄が右の列にあるとき（1000px 以上） ---- */
+@media (min-width: 1000px) {
+  /* タスク：タブで切り替えずに、4つのまとまりを続けて出す（余った高さを使う）。多いときは欄の中で送る */
+  #tw-stack { display: flex; flex-direction: column; gap: 14px; }
+  .tw-col { display: contents; }
+  .tw-sec[data-sec="later"] { order: 1; }       /* 1列のとき、あとで は最後（次の作業を隠さないように） */
+  #tasks.stacked #tw-tabs { display: none; }    /* 4つとも見えているので、切り替えは要らない */
+  #tasks.stacked .tw-top form.add { flex-basis: 120px; }
+  #tasks.stacked .tw-body { overflow-y: auto; gap: 10px; margin-right: -8px; padding-right: 8px; }
+  #tasks.stacked #tw-list, #tasks.stacked #tw-meter { display: none; }
+  /* タスクは2行まで出す（右の列は縦に余裕があり、1行だと途中で切れて見分けにくい） */
+  ul.tw .tw-row { align-items: flex-start; padding: 3px 0; }
+  ul.tw .tw-row input[type=checkbox] { margin-top: 4px; }
+  ul.tw .tw-text { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+}
+@media (min-width: 1400px) {
+  main { grid-template-columns: minmax(0, 1fr) clamp(340px, 24vw, 430px); }  /* タスクの文が読めるように、320px より広げる */
+}
+@media (min-width: 1800px) {
+  body[data-view="tidy"] #detail { display: none !important; }   /* 整理では中身の列を使わず、一覧に幅を渡す */
+  body[data-view="tidy"] #board { grid-column: 1 / span 2; max-width: 1400px; }
+}
+/* ---- 大きい画面（1800px 以上）：一覧｜選んだ1件の中身｜タスク の3列 ----
+   横に余った幅を行に全部渡すと、名前と待ち時間・「済み」が離れて読み取れない。一覧は行だけにして、中身は真ん中の列に出す。
+   左に寄せるのは、ウィンドウの幅を変えても一覧の位置が動かないように */
+#detail { display: none; }
+[id^="sec-"] { scroll-margin-top: 64px; }
+button.chip:hover { filter: brightness(.96); }
+@media (min-width: 1800px) {
+  main { grid-template-columns: minmax(0, 1320px) clamp(400px, 27vw, 680px) clamp(320px, 16vw, 460px); justify-content: start; }
+  .casechip { font-size: 12px; line-height: 18px; color: var(--text); }
+  #detail { display: block; position: sticky; top: 64px; max-height: calc(100vh - 80px); overflow-y: auto; }
+  #detail .card { padding: 14px 18px 12px; gap: 8px; }
+  #detail .card h3 { font-size: 17px; line-height: 1.45; white-space: normal; }
+  #detail .askline { font-size: 16px; line-height: 1.6; }
+  #detail ul.asks { font-size: 14px; gap: 4px; line-height: 1.6; }
+  #detail .hint, #detail .hint.full { display: block; max-height: none; cursor: auto; font-size: 13px; line-height: 1.7; color: var(--text);
+    border-left: none; border-top: 1px solid var(--line); padding: 10px 0 0; margin-top: 2px; word-break: break-word; }
+  #detail .detail { white-space: pre-wrap; word-break: break-word; }
+  #detail .actions { order: 1; }              /* 操作は文の上に置く（長い応答でも、下まで送らずに押せる） */
+  #detail .hint { order: 2; }
+  #detail [data-act="rowclose"], #detail [data-act="autoclose"], #detail button[data-act="hint"] { display: none; }
+  /* 一覧の行：列の位置をそろえる。無い項目があっても、ほかの列はずれない */
+  .sess-only .row { display: grid; grid-template-columns: 88px 45px minmax(0, 110px) minmax(0, 1.5fr) minmax(0, 1fr) 32px 84px auto; gap: 8px; min-height: 34px; padding: 2px 8px 2px 10px; }
+  .sess-only .row > * { grid-row: 1; min-width: 0; }
+  .row .badge { grid-column: 1; justify-self: start; }
+  .sess-only .row .dot { grid-column: 1; } .sess-only .row .dot + .badge { margin-left: 14px; }
+  .sess-only .row .stars { grid-column: 2; }
+  .sess-only .row .rname { grid-column: 3; }
+  .sess-only .row .rname.only { grid-column: 3 / 5; }
+  .sess-only .row .rtopic { grid-column: 4; }
+  .sess-only .row .rsum { grid-column: 5; }
+  .sess-only .row .rtasks { grid-column: 6; }
+  .sess-only .row .rclock { grid-column: 1; width: auto; }
+  .sess-only .row .time, .sess-only .row .rmark { grid-column: 7; text-align: right; }
+  .sess-only .row .rbtns { grid-column: 8; }
+  .sess-only .row .casechip { display: none; }  /* 真ん中の列に出る */
+  .rbtns button:not(.link) { min-width: 46px; min-height: 28px; }
+  .row { scroll-margin: 72px 0 24px; }
+  .row.sel { background: var(--running-bg); border-color: var(--running); border-left-color: var(--c); }
+  .row.sel .rsum { color: var(--text); }
+  .row:focus-visible { outline: 2px solid var(--running); outline-offset: 1px; }
+  #auto-lane .rsum { display: none; }
+}
+@media (min-width: 2560px) {
+  /* 右に余る幅もタスクに使い、2列にする（左：今やる・あとで／右：セッション・Fable） */
+  main { grid-template-columns: minmax(0, 1320px) clamp(400px, 27vw, 680px) minmax(700px, 1fr); }
+  #tasks { max-width: 1100px; }
+  #tw-stack { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  .tw-col { display: flex; }
+}
+@media (min-width: 1900px) {
+  .sess-only .row { grid-template-columns: 88px 45px minmax(0, 150px) minmax(0, 290px) minmax(0, 1fr) 32px 84px auto; }
+}
+@media (min-width: 2300px) {
+  .sess-only .row { grid-template-columns: 88px 45px minmax(0, 190px) minmax(0, 330px) 60px minmax(0, 1fr) 32px 84px auto; }
+  .sess-only .row .casechip { display: inline-block; grid-column: 5; justify-self: start; }
+  .sess-only .row .rsum { grid-column: 6; } .sess-only .row .rtasks { grid-column: 7; }
+  .sess-only .row .time, .sess-only .row .rmark { grid-column: 8; } .sess-only .row .rbtns { grid-column: 9; }
+  #auto-lane .rsum { display: block; }
+}
+/* ---- 強弱：全部が同じ濃さだと景色になるので、目に入れたいものだけ濃く・太く・色付きにする ----
+   ふつうのタスク  … 少し薄い字（--soft）・普通の太さ
+   先頭の日付と「：」までの見出し … 濃い字・やや太く（拾い読みの手がかり）
+   ★ あり … 濃い字・太く。★★★ はさらに太く、左に黄色の線
+   今日・過ぎた … 濃い字・太く、左に色の線（今日＝橙、過ぎた＝赤） */
+ul.tw .tw-text, ul.tasks li .ctext { color: var(--soft); }
+b.tlead { font-weight: 600; color: var(--text); }
+li.w2 .tw-text, li.w2 .ctext, li.w3 .tw-text, li.w3 .ctext, li.due .tw-text, li.due .ctext { color: var(--text); font-weight: 600; }
+li.w3 .tw-text, li.w3 .ctext { font-weight: 700; }
+li.w3 b.tlead, li.w2 b.tlead, li.due b.tlead { font-weight: inherit; }
+ul.tw li.w3, ul.tasks li.w3 { box-shadow: inset 3px 0 0 #e0a100; }
+ul.tw li.due, ul.tasks li.due { box-shadow: inset 3px 0 0 var(--ask); }
+ul.tw li.due:has(.day.over), ul.tasks li.due:has(.day.over) { box-shadow: inset 3px 0 0 var(--attention); }
+ul.tw li.w3, ul.tw li.due, ul.tasks li.w3, ul.tasks li.due { padding-left: 6px; }
+li.done b.tlead { font-weight: 400; color: inherit; }
+/* 応答の行：作業名は濃く、要約はさらに一段薄く。済みにした行は全体を薄く */
+.row .rsum { opacity: .85; }
+.row.done .rsum, .row.done .rname { opacity: .6; }
+.row.k-running .rtopic { color: var(--running); font-weight: 700; }
+/* 過去の行の作業名は一段薄く。★ を付けた行だけ濃く・太く、左に黄色の線 */
+.row.k-past .rtopic { color: var(--soft); }
+.row:has(.star.on) .rtopic { color: var(--text); font-weight: 700; }
+.row.k-past:has(.star.on) { border-left: 3px solid #e0a100; padding-left: 11px; }
+/* セッション名（見出し）：案件ごとの色で、太字 */
+.row .rname.pc, .row .rname.only.pc, .row.done .rname.only.pc, .proj .pname.pc, .card h3.pc, .where.pc { color: var(--pc); }
+.row .rname.pc, .proj .pname.pc { font-weight: 600; }
+.where.pc:hover { color: var(--pc); }

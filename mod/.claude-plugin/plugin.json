@@ -1,0 +1,6 @@
+{
+  "name": "session-board",
+  "version": "0.1.0",
+  "description": "Claude Code の各セッションの状態とネクストタスクを、アプリの横のパネルに常に表示する",
+  "types": "./types/index.d.ts"
+}

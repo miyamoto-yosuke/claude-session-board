@@ -1,0 +1,34 @@
+// The Worker that serves the read-only copy of the board (see README, "a read-only copy for your phone").
+// セッションボードの写しを外から見るための Worker。
+// - Viewing: your own hostname (routes) + Cloudflare Access. The Worker also checks the login (JWT) and the email address itself.
+// - Pushing: the board on your machine (remote_push.py) posts to /push on workers.dev, checked with the secret PUSH_KEY.
+// Copy this file to wrangler.jsonc and fill in the values marked ★ before deploying.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "session-board",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-29",
+  "compatibility_flags": ["nodejs_compat"],
+  // The push endpoint (https://session-board.<account>.workers.dev/push). Outside Access, but nothing except /push answers without a login.
+  "workers_dev": true,
+  "preview_urls": false,
+  // ★ The hostname people open (attach the Access application to this hostname)
+  "routes": [{ "pattern": "board.example.com", "custom_domain": true }],
+  // ★ Create with `npx wrangler kv namespace create session-board` and put the id here
+  "kv_namespaces": [{ "binding": "BOARD", "id": "" }],
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "head_sampling_rate": 1, "invocation_logs": false },
+    "traces": { "enabled": true, "head_sampling_rate": 0.1 }
+  },
+  "vars": {
+    "ENVIRONMENT": "production",
+    // ★ Your Zero Trust team domain
+    "ACCESS_TEAM_DOMAIN": "your-team.cloudflareaccess.com",
+    // ★ The AUD of the Access application. While empty, nobody is shown anything.
+    "ACCESS_AUD": "",
+    // ★ Email addresses allowed to view (comma separated). While empty, nobody is shown anything.
+    "ALLOWED_EMAILS": ""
+  }
+  // Secret (wrangler secret put): PUSH_KEY — remote/setup_key.py creates and registers it; the value is never printed.
+}

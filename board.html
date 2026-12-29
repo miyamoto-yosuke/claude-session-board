@@ -1,0 +1,96 @@
+<!doctype html>
+<!-- 本物のボード（http://127.0.0.1:4777/）は、コミット済みのこのファイルと部品（board.css・js/*.js）を出す。編集の途中は、試し用のボード
+     （python dev_board.py → http://127.0.0.1:4778/）で見る。コミットの前に check.py が文法とテストを確かめる。README の「直すとき」を参照。
+     スクリプトは下の順に読み込まれ、どれも同じ名前の置き場に入る（ファイルを分けただけで、中身は1つのスクリプトと同じ）。
+     新しい部品は git add を忘れない（本物のボードは、コミット済みのものしか出さない） -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>セッションボード</title>
+<link rel="stylesheet" href="board.css">
+</head>
+<body>
+<header>
+  <h1>セッションボード</h1>
+  <div class="seg" id="view-tabs"></div>
+  <div class="chips" id="chips"></div>
+  <div class="spacer"></div>
+  <span class="qbox"><input id="q" type="search" placeholder="検索（f）" autocomplete="off" title="セッション名・作業名・要約・指示・フォルダ・タスクの文から探します。空白で区切ると、すべてを含むものだけ。Esc で消す"><span id="q-n"></span></span>
+  <select id="case-sel" title="案件（同じ仕事のセッション）を選ぶと、その案件のセッションだけを表示します"></select>
+  <span class="conn ng" id="conn">接続中…</span>
+  <button id="open-ext" title="ボードを、ふだんのブラウザ（Chrome など）で開く。そのウィンドウは別の画面に置けます">外部ブラウザで開く</button>
+  <button id="notify">通知: オフ</button>
+</header>
+<main>
+  <div id="board">
+    <div class="casebar sess-only" id="casebar" hidden></div>
+    <section class="lane sess-only" id="now-lane">
+      <h2 id="sec-claude">いま動いている<span class="n" id="n-claude"></span></h2>
+      <div class="rows" id="g-claude"></div>
+    </section>
+    <section class="lane sess-only" id="recent-lane" hidden>
+      <h2>1時間以内の応答<span class="n" id="n-recent"></span></h2>
+      <div class="rows" id="g-recent"></div>
+    </section>
+    <section class="lane sess-only" id="time-lane">
+      <h2>これまでの応答<span class="n" id="n-time"></span><span class="seg" id="star-seg"></span><span class="keyhint" title="文字を入力していないときに使えます。j・k：上下の行へ　Enter：開く／たたむ　e：済み　f：検索　n：タスクを追加">j・k で移動　e で済み</span></h2>
+      <div class="rows" id="g-time"></div>
+      <details id="older-wrap"><summary>3日より前 <span id="n-older"></span></summary><div class="rows" id="g-older"></div></details>
+    </section>
+    <section class="lane" id="tidy-lane">
+      <h2>整理<span class="n" id="n-tidy"></span></h2>
+      <p class="sub">判断が要るタスクだけを、急ぐ順に出しています。「今やる」「あとで」「このまま」にしたものは2週間出ません（その間に日付が過ぎたときなどは、また出ます）。</p>
+      <div id="g-tidy"></div>
+    </section>
+    <section class="lane" id="auto-lane">
+      <h2>自動タスク<span class="n" id="n-auto"></span><span class="autosum" id="auto-sum"></span></h2>
+      <p class="sub">アプリのスケジュールで動くタスクの、前回の結果と次回の予定。予定の時刻に動いていないものは「未実行」と出ます。行を押すと、説明と最近の実行が出ます。実行したセッションは、セッションのタブにも時刻の順に出ています。</p>
+      <div class="rows" id="g-auto"></div>
+      <details id="autoend-wrap"><summary>止めてある・終わった自動タスク <span id="n-autoend"></span></summary><div class="rows" id="g-autoend"></div></details>
+    </section>
+  </div>
+  <aside id="detail" aria-label="選んだセッションの中身"></aside>
+  <aside id="tasks" data-drop="">
+    <div class="tw-top">
+      <div class="seg" id="tw-tabs"></div>
+      <form class="add" data-sid="" data-quick="1"><textarea id="tw-add" rows="1" data-key="add:" placeholder="＋ タスクを追加" title="n か / で、ここに入力できます"></textarea><div class="tw-hint">Enter で追加・Shift+Enter で改行・先頭に「12/10」と書くと、その日に通知</div></form>
+      <span class="tw-tools" id="tw-tools"></span>
+    </div>
+    <div class="meter" id="tw-meter"></div>
+    <div id="tw-tidy" hidden></div>
+    <div class="tw-body">
+      <ul class="tw" id="tw-list"></ul>
+      <div id="tw-stack">
+        <div class="tw-col"><div class="tw-sec" data-sec="now"></div><div class="tw-sec" data-sec="later"></div></div>
+        <div class="tw-col"><div class="tw-sec" data-sec="session"></div><div class="tw-sec" data-sec="fable"></div></div>
+      </div>
+      <div class="tw-foot" id="tw-foot"></div>
+    </div>
+  </aside>
+</main>
+<div class="toast" id="toast"></div>
+<div class="undo" id="undo"><span></span><button class="link" data-act="undodel">元に戻す</button></div>
+<script src="js/base.js"></script>
+<script src="js/rows.js"></script>
+<script src="js/tidy.js"></script>
+<script src="js/render.js"></script>
+<script src="js/tasks.js"></script>
+<script src="js/actions.js"></script>
+<script src="js/dnd.js"></script>
+<script src="js/live.js"></script>
+<script>
+// 「外部ブラウザで開く」：サーバーに頼んで、既定のブラウザでボードを開く
+document.getElementById("open-ext").addEventListener("click", async (ev) => {
+  const b = ev.currentTarget;
+  try {
+    const r = await fetch("/api/open-external", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    b.textContent = r.ok ? "開きました" : "開けませんでした";
+  } catch (e) {
+    b.textContent = "開けませんでした";
+  }
+  setTimeout(() => { b.textContent = "外部ブラウザで開く"; }, 3000);
+});
+</script>
+</body>
+</html>

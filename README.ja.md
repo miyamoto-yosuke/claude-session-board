@@ -1,0 +1,129 @@
+# セッションボード（Claude Code 用）
+
+この PC で動いている Claude Code のセッションが、いま何をしているか（実行中・許可待ち・完了してあなたの番・終了）を
+1 枚で見るための、手元だけで動くボードです。横に「次にやること」のメモを置けます。
+
+English: [README.md](README.md)
+
+> **いまの状態。** 1 人が毎日使っている道具を、役に立つかもしれないので公開したものです。画面の文は日本語です。
+> Windows で作っています。Linux では、テストと「フック → 起動 → 再起動」の一連が通ることを確かめました。
+> macOS 用の書き分けは入っていますが、実機ではまだ確かめていません。
+
+## できること
+
+- **全部のセッションを 1 枚で。** だれの番かで分けて出します：あなたの番（完了・質問・許可待ち）、Claude の番（実行中・裏で作業中）、済み。
+- **その場で変わる。** Claude Code のフックが状態の変化を記録し、画面は開いたままで更新されます。
+- **次にやること。** タスクの欄（今やる・あとで・セッションごと）。星、期限、ドラッグで並べ替え。
+  どのセッションからでも、Claude が `nexttask.py` でタスクを足せます。
+- **通知。** セッションがあなたを待つと知らせます（Windows は通知領域のアイコン、macOS は `osascript`、Linux は `notify-send`）。
+- **自動タスク。** Claude のデスクトップアプリのスケジュール実行を、前回の結果つきで並べます。
+- **検索**、案件ごとのまとめ、「何を求めているか」の 1 行、古いタスクを片付ける「整理」タブ。
+- **任意（はじめは無効）：** スマホから見る読むだけの写し（Cloudflare Worker ＋ Cloudflare Access。`remote/`）、デスクトップアプリのパネル（`mod/`）。
+
+データは手元だけに置きます（`~/.claude/status/board.db`）。写しを自分で設定しないかぎり、どこにも送りません。
+
+## 必要なもの
+
+- Claude Code
+- Python 3.9 以上（標準の機能だけ。`pip install` は要りません。3.10 と 3.12 で確かめています）
+- git（サーバーはコミット済みの画面を出します。編集の途中のものが、動いているボードに出ないようにするためです）
+
+## 入れ方
+
+```sh
+git clone https://github.com/miyamoto-yosuke/claude-session-board.git ~/.claude/session-board
+cd ~/.claude/session-board
+python3 install.py        # Windows は py -3 install.py
+```
+
+`install.py` が、`~/.claude/settings.json` にボードのフックを足します（先に、日時つきのバックアップを作ります）。
+以後、Claude Code のセッションが始まると、ボードは自分で起動します。
+
+開くとき：
+
+```sh
+python3 start.py          # 動いていなければ起動して、http://127.0.0.1:4777/ を開く
+```
+
+Windows は `start-board.cmd`、macOS は `start-board.command` のダブルクリックでも開けます。
+
+Claude にタスクを足してもらうには、`~/.claude/CLAUDE.md` に次のように書いておきます。
+
+```
+「ネクストタスクに〇〇を追加して」と頼まれたら、次を実行する:
+python3 ~/.claude/session-board/nexttask.py add "〇〇"
+```
+
+## やめるとき
+
+```sh
+python3 install.py --uninstall     # このボードのフックだけを外す
+```
+
+そのあと、フォルダを消します。データも要らなければ `~/.claude/status/` を消します。
+
+## 設定
+
+| 環境変数 | 意味 | はじめの値 |
+|---|---|---|
+| `SESSION_BOARD_PORT` | サーバーのポート | `4777` |
+| `SESSION_BOARD_DIR` | データベースと記録の置き場 | `~/.claude/status` |
+| `SESSION_BOARD_APP_DATA` | デスクトップアプリのデータの置き場（自動で見つからないとき） | OS ごと |
+| `SESSION_BOARD_SKIP` | ボードに出したくないセッションで設定する | なし |
+
+デスクトップアプリのデータは、Windows は `%LOCALAPPDATA%\Claude-Data\*` と `%APPDATA%\Claude`、
+macOS は `~/Library/Application Support/Claude`、Linux は `~/.config/Claude` を探します。読むだけです
+（セッションの名前、セッションを開くリンク、スケジュール実行）。見つからなくても、フックだけでボードは動きます。
+
+## つくり
+
+| ファイル | 役割 |
+|---|---|
+| `hook.py` | フックから呼ばれ、状態の変化を記録する。セッションを待たせず、失敗させない |
+| `server.py` | サーバー（Python 標準ライブラリのみ。`127.0.0.1` だけで待ち受ける） |
+| `board.html`・`board.css`・`js/` | 画面 |
+| `placing.py` | どの区画に出すかを決める、ただ 1 つの場所 |
+| `osdep.py` | Windows・macOS・Linux で違うところ |
+| `nexttask.py` | コマンドからタスクを足す・見る・完了にする |
+| `install.py` | フックの登録と解除 |
+| `start.py`・`restart.py` | 起動して開く／Python を直したあとの入れ直し |
+| `check.py`・`tests/` | コミットの前の検査（`python3 check.py`） |
+| `snapshot/`・`remote_push.py`・`remote/` | 任意：Cloudflare に置く読むだけの写し |
+| `mod/` | 任意：デスクトップアプリのパネル |
+
+サーバーは自分の PC の中だけで待ち受け、ログインはありません。この PC であなたとしてプログラムを動かせる人は、ボードを読めます。
+ポートをネットワークに出さないでください。
+
+## 直すとき
+
+```sh
+python3 dev_board.py      # 試し用のボード（4778番）。編集中のファイルを、データの写しで見る
+python3 check.py          # 文法・画面のスクリプト・テスト。コミットの前にも自動で動く
+git commit                # 動いているボードは、コミット済みの画面を出す。画面の直しは、コミットで反映される
+python3 restart.py        # Python を直したときだけ
+```
+
+デスクトップアプリのパネルは試しの機能です。`~/.claude/settings.json` の `env` で、環境変数 `CLAUDE_CODE_PLUGIN_DIRS` に
+`mod` フォルダを指定すると読み込まれます。
+
+いまの限界：macOS と Linux では、通知は出ますが、件数つきのアイコンはありません。通知を押してもボードは開きません。
+デスクトップアプリのパネル（`mod/`）は、ポートが 4777 の前提です。
+
+## 写し（スマホから見る。Cloudflare に置く）
+
+`remote/worker` は、ボードの最新の写しを KV に置き、Cloudflare Access の内側で見せる Worker です。
+`remote_push.py` が、PC から変化を送ります（PC から外へ送るだけで、外から PC へ入る道は作りません）。
+`remote/worker/wrangler.example.jsonc` を `wrangler.jsonc` に写し、★の値を埋めてデプロイし、`remote/setup_key.py` を実行します。
+写しにはセッションの名前とタスクの文が入るので、Access の内側に置き、自分のメールアドレスだけを許可してください。
+`snapshot/exclude.json` に挙げたセッションとタスクは、写しでは文を伏せます。
+
+## 参加について
+
+Issue と Pull Request は歓迎します。ただ、1 人の使い方に合わせて空いた時間で直しているので、返事が遅いことや、
+取り入れられないことがあります。
+
+## ライセンス
+
+MIT（[LICENSE](LICENSE)）。
+
+Anthropic とは関係のない、個人のプロジェクトです。「Claude」「Claude Code」は Anthropic の商標です。

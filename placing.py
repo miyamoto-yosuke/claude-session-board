@@ -1,0 +1,126 @@
+"""セッションをどの区画に出すかの判定。ここ1か所で決め、ボード・パネル・通知はこの結果を使う。
+
+区画（lane）は「誰の番か」：
+  you    … あなたの番（許可待ち・停止・応答なし?・完了してまだ確認していないもの）
+  claude … Claude の番（実行中・裏で作業中）
+  done   … 片付いた（済み・やり残し・保留・終了）
+
+種類（kind）は色と細かい並びに使う：
+  attention / idle / running / acked / leftover / parked / ended
+"""
+import os
+import re
+import time
+
+STALL = 10 * 60          # 実行中のまま更新が無ければ「応答なし?」
+PARK = 8 * 3600          # 完了からこれだけたったものは「保留」（確認していなくても下へ）
+RECENT = 7 * 24 * 3600   # これより古いものは、やり残しか星付きだけ出す
+
+LANE = {"attention": "you", "idle": "you", "running": "claude",
+        "acked": "done", "leftover": "done", "parked": "done", "ended": "done"}
+
+
+def stop_label(detail):
+    """使用上限・ログイン切れ・API エラーで止まったときの見出し（detail にエラーの文面が入る）"""
+    d = (detail or "").lower()
+    if any(w in d for w in ("limit", "usage credits", "spend")):
+        return "上限で停止"
+    if any(w in d for w in ("authenticat", "oauth", "login", "log in")):
+        return "ログイン切れで停止"
+    return "エラーで停止"
+
+
+def _place(s, has_open, now, acked, need=None):
+    age = now - (s.get("updated_at") or 0)
+    state = s.get("state")
+    stars = s.get("stars") or 0
+    if state == "stopped":
+        return "attention", stop_label(s.get("detail")), False
+    # 返事・作業が必要な応答（質問・お願い・確認）は、返事をするか「済み」にするまで「あなたの番」から消さない。
+    # セッションが終了になっても、8時間たっても残す（終了はアプリを閉じただけでも起き、片付いたことを意味しないため）
+    if need == "ask" and not acked and state in ("idle", "ended") and age < RECENT:
+        return "idle", "完了", False
+    if s.get("inferred"):
+        if state == "running":
+            return "running", ("実行中（自動）" if s.get("automated") else "実行中（推定）"), False
+        if s.get("automated"):
+            return None  # 自動実行は、終わったものは出さない
+        if age < PARK:
+            return ("acked", "済み", False) if acked else ("idle", "完了（推定）", False)
+        if age < RECENT:
+            return "parked", "保留（推定）", False
+        if has_open:
+            return "leftover", "やり残し", False
+        return ("parked", "保留（推定）", False) if stars > 0 else None
+    if state == "permission":
+        return "attention", "許可待ち", False
+    if state == "running":
+        return ("attention", "応答なし?", True) if age > STALL else ("running", "実行中", False)
+    if state == "background":  # 応答は終わったが、裏で動かした作業が終わっていない
+        return "running", "裏で作業中", False
+    if state == "idle":
+        if age < PARK:
+            return ("acked", "済み", False) if acked else ("idle", "完了", False)
+        if age < RECENT:
+            return "parked", "保留", False
+        if has_open:
+            return "leftover", "やり残し", False
+        return ("parked", "保留", False) if stars > 0 else None
+    if state == "ended":
+        if has_open:
+            return "leftover", "やり残し", False
+        if age < RECENT:
+            return "ended", "終了", False
+        return ("parked", "終了", False) if stars > 0 else None
+    return None
+
+
+def classify(s, has_open, now, acked=False, need=None):
+    """s（session の dict）→ {"kind", "label", "lane", "stalled", "carried"}。出さないものは None。
+    need は最後の応答の種類（"ask"＝返事・作業が必要、"read"＝読むだけ、None＝まだ分からない）。
+    carried は「持ち越し」：返事・作業が必要なまま、日をまたいだもの。"""
+    p = _place(s, has_open, now, acked, need)
+    if p is None:
+        return None
+    kind, label, stalled = p
+    # 応答が終わった時刻（asked_at）で数える。updated_at は、セッションの終了などでも進むため
+    carried = kind == "idle" and need == "ask" and _day(s.get("asked_at") or s.get("updated_at") or now) < _day(now)
+    return {"kind": kind, "label": label, "lane": LANE[kind], "stalled": stalled, "carried": carried}
+
+
+def _day(ts):
+    t = time.localtime(ts)
+    return (t.tm_year, t.tm_yday)
+
+
+def project_of(cwd):
+    """フォルダのパスから、カードに出すフォルダ名。アプリが作った仮のフォルダは「フォルダなし」。
+    projects の下の深いフォルダは「親/最後」（例：my-app/board。最後の名前だけでは何の作業か分からないため）"""
+    if not cwd:
+        return ""
+    p = str(cwd).replace("\\", "/").rstrip("/")
+    if "/scratch-workspaces/" in p:
+        return "フォルダなし"
+    leaf = os.path.basename(p) or p
+    parts = p.split("/")
+    low = [x.lower() for x in parts]
+    if "projects" in low:
+        i = low.index("projects")
+        if len(parts) > i + 2:
+            return f"{parts[i + 1]}/{leaf}"
+    return leaf
+
+
+_MARKS = "★☆■□●○◆◇◎⭐🔥✅⚡ \u3000"
+_FORK = re.compile(r"\s*[(（]\s*(?:fork|f\s*→).*$", re.I | re.S)
+_MODEL = re.compile(r"[\s_＿-]+(?:opus|fable|sonnet|haiku)\s*$", re.I)
+
+
+def case_of(title, cwd):
+    """案件名：同じ仕事のセッション（フォークしたもの・毎日の定期実行など）をまとめる名前。
+    セッション名から、先頭の記号（★ ■ 🔥 など）、「(fork」より後ろ、末尾のモデル名（_Opus など）を除いたもの。
+    例：「★サンプル案件 (fork 2)_fable」→「サンプル案件」。名前の無いセッションはフォルダ名。
+    フォルダではなく名前で決めるのは、同じ案件のフォークが別のフォルダで動くことが多いため。"""
+    t = (title or "").strip().lstrip(_MARKS)
+    t = _MODEL.sub("", _FORK.sub("", t)).strip(" \u3000_")
+    return t[:60] or project_of(cwd)
