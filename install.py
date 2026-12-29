@@ -20,10 +20,24 @@ MARK = "session-board/hook.py"
 ASYNC = ("PreToolUse", "PostToolUse")
 
 
+def python_path(exe=None, which=shutil.which, real=os.path.realpath, windows=os.name == "nt"):
+    """フックに書く Python の場所。
+    版の名前が入った場所（Homebrew の …/python@3.14/bin/python3.14 など）は、Python の版を上げると無くなり、フックが動かなくなる。
+    PATH の python3 が同じ Python を指しているときは、そちら（/opt/homebrew/bin/python3 など。版を上げても残る）を書く。"""
+    exe = exe or sys.executable
+    if windows:
+        if os.path.basename(exe).lower() == "pythonw.exe":
+            exe = os.path.join(os.path.dirname(exe), "python.exe")
+        return exe
+    for name in ("python3", "python"):
+        found = which(name)
+        if found and found != exe and real(found) == real(exe):
+            return found
+    return exe
+
+
 def command():
-    py = sys.executable
-    if os.path.basename(py).lower() == "pythonw.exe":
-        py = os.path.join(os.path.dirname(py), "python.exe")
+    py = python_path()
     hook = os.path.join(HERE, "hook.py")
     return f'"{py.replace(os.sep, "/")}" "{hook.replace(os.sep, "/")}"'
 

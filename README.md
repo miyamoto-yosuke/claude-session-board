@@ -12,8 +12,8 @@ of "next tasks" beside them.
 
 > **Status.** This is a personal tool that one person uses every day, published in case it is useful to
 > others. The screen text is in Japanese. It is developed on Windows, the test suite and a full
-> hook → server → restart round trip also pass on Linux, and macOS support is written but has not yet
-> been confirmed on a real Mac. Expect rough edges.
+> hook → server → restart round trip also pass on Linux, and it has been checked once on a real Mac
+> (macOS 26, Python 3.14: install, start, restart, notifications and session names all worked). Expect rough edges.
 
 ## What it does
 
@@ -51,7 +51,7 @@ In a narrow window (or on a phone) the same board folds into one column:
 ## Requirements
 
 - Claude Code
-- Python 3.9 or later (standard library only — nothing to `pip install`; tested with 3.10 and 3.12)
+- Python 3.9 or later (standard library only — nothing to `pip install`; tested with 3.10, 3.12 and 3.14)
 - git (the server serves the committed version of the page, so half-edited files never reach the live board)
 
 ## Install
@@ -72,6 +72,16 @@ python3 start.py          # starts the server if needed and opens http://127.0.0
 ```
 
 On Windows you can double-click `start-board.cmd`; on macOS, `start-board.command`.
+
+Good to know:
+
+- **The first start on macOS** may show a system dialog asking for permission. The server waits until you
+  answer it, so `start.py` waits up to a minute and tells you to check for the dialog.
+- **Cards appear right after installing**, even for sessions that ran before the hook was added: the board reads
+  the recent Claude Code logs and shows those sessions as "estimated" (推定).
+- **The hook remembers which Python ran `install.py`.** If you remove or replace that Python, run
+  `python3 install.py` again. (When `python3` on your PATH is the same interpreter, that stable path is used
+  instead of a versioned one such as Homebrew's `python@3.14`.)
 
 To let Claude add tasks for you, put something like this in your `~/.claude/CLAUDE.md`:
 
@@ -133,7 +143,9 @@ The desktop panel is experimental: point the `CLAUDE_CODE_PLUGIN_DIRS` environme
 `~/.claude/settings.json`) at the `mod` folder to load it.
 
 Known limits: on macOS and Linux a notification is shown but there is no tray icon with counts, and clicking the
-notification does not open the board. The desktop panel (`mod/`) assumes port 4777.
+notification does not open the board. On macOS the notification is sent with `osascript`, so it is listed under
+"Script Editor" (and is silent if Script Editor's notifications are turned off); if the Claude desktop app also
+notifies you, the same event shows up twice. The desktop panel (`mod/`) assumes port 4777.
 
 ## Optional: a read-only copy for your phone
 

@@ -9,6 +9,8 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+WAIT = 60        # 起動を待つ長さ（秒）
+HINT_AFTER = 5   # これだけ待っても起動しなければ、許可の表示に触れる一言を出す
 sys.path.insert(0, HERE)
 import hook  # noqa: E402
 import osdep  # noqa: E402
@@ -27,11 +29,17 @@ def main(argv):
         sys.stdout.reconfigure(encoding="utf-8")
     url = f"http://127.0.0.1:{hook.BOARD_PORT}/"
     hook.ensure_server()
-    end = time.time() + 10
-    while not listening() and time.time() < end:
+    # はじめての起動では、OS が許可を求める表示を出して、押されるまで起動が止まることがある（macOS で実際にあった）。
+    # 短く待って「失敗」と出すと、実際はそのあと起動していて迷うので、長めに待ち、途中で一言出す
+    start, hinted = time.time(), False
+    while not listening() and time.time() - start < WAIT:
+        if not hinted and time.time() - start > HINT_AFTER:
+            print("起動を待っています。OS が許可を求める表示を出していたら、許可してください。", flush=True)
+            hinted = True
         time.sleep(0.2)
     if not listening():
-        print("起動を確かめられませんでした。~/.claude/status/server.log を見てください。")
+        print("起動を確かめられませんでした。OS の許可の表示が出たままになっていないかを確かめて、もう一度試してください。"
+              "記録は ~/.claude/status/server.log にあります。")
         return 1
     print(f"セッションボード: {url}")
     if "--no-open" not in argv:
