@@ -29,6 +29,13 @@ class Placing(unittest.TestCase):
                          ("attention", "質問", False))
         self.assertEqual(self.place(sess("permission", 60, detail="Claude needs your permission to use mcp__x__AskUserQuestion")),
                          ("attention", "質問", False))
+        self.assertEqual(self.place(sess("permission", 60, detail=placing.QUESTION_DETAIL)), ("attention", "質問", False))
+
+    def test_許可待ちのときに出す文(self):
+        self.assertEqual(placing.permission_text("Claude needs your permission to use AskUserQuestion"), placing.QUESTION_DETAIL)
+        self.assertEqual(placing.permission_text(placing.QUESTION_DETAIL), placing.QUESTION_DETAIL)
+        self.assertEqual(placing.permission_text("Claude needs your permission to use Bash"), "Claude needs your permission to use Bash")
+        self.assertEqual(placing.permission_text(None), "")
         self.assertEqual(self.place(sess("stopped", 60, detail="Usage limit reached")), ("attention", "上限で停止", False))
         self.assertEqual(self.place(sess("stopped", 60, detail="OAuth token expired")), ("attention", "ログイン切れで停止", False))
         self.assertEqual(self.place(sess("stopped", 60, detail="500")), ("attention", "エラーで停止", False))

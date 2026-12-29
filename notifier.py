@@ -16,7 +16,7 @@ import time
 
 import db
 import notify
-from placing import PARK, STALL, permission_label, stop_label  # 判定の基準は placing.py の1か所
+from placing import PARK, STALL, permission_label, permission_text, stop_label  # 判定の基準は placing.py の1か所
 
 CONFIG_PATH = os.path.join(db.STATUS_DIR, "config.json")
 DEFAULTS = {
@@ -157,7 +157,7 @@ class Notifier:
     @staticmethod
     def _body(kind, r):
         if kind == "permission":
-            return r["detail"] or "許可を待っています。"
+            return permission_text(r["detail"]) or "許可を待っています。"
         if kind == "stopped":
             return (r["detail"] or "")[:200]
         if kind == "stalled":

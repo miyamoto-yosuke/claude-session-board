@@ -33,10 +33,23 @@ def stop_label(detail):
 QUESTION_TOOL = re.compile(r"permission to use (?:\S+__)?AskUserQuestion\b", re.I)
 
 
+QUESTION_DETAIL = "質問に答えてください。"   # 質問のカードを待っているときに、カードと通知に出す文
+
+
+def is_question(detail):
+    """質問のカード（AskUserQuestion）の知らせか。届いたままの文と、hook.py が置き換えたあとの文のどちらでも分かる。"""
+    return detail == QUESTION_DETAIL or bool(QUESTION_TOOL.search(detail or ""))
+
+
 def permission_label(detail):
     """「許可待ち」の見出し。Claude が質問のカード（AskUserQuestion）を出したときも、知らせの文は
     「Claude needs your permission to use AskUserQuestion」で届く。待っているのは許可ではなく答えなので、「質問」と出す。"""
-    return "質問" if QUESTION_TOOL.search(detail or "") else "許可待ち"
+    return "質問" if is_question(detail) else "許可待ち"
+
+
+def permission_text(detail):
+    """許可待ちのときに出す文。質問のカードなら、「許可」の文ではなく QUESTION_DETAIL にする。"""
+    return QUESTION_DETAIL if is_question(detail) else (detail or "")
 
 
 def _place(s, has_open, now, acked, need=None):

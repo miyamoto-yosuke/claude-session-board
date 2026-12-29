@@ -53,6 +53,15 @@ class Order(unittest.TestCase):
         self.tool("PostToolUse", 105.0, name="Bash")
         self.assertEqual(self.row()[::2], ("running", 105.0))
 
+    def test_question_card_is_not_a_permission_text(self):
+        # 質問のカードの知らせは「許可」の文で届く。記録するのは「質問に答えてください。」（状態は permission のまま）
+        self.send("UserPromptSubmit", 100.0, prompt="やって")
+        self.send("Notification", 102.0, message="Claude needs your permission to use AskUserQuestion", notification_type="permission_prompt")
+        self.assertEqual(self.row(), ("permission", "質問に答えてください。", 102.0))
+        # ふつうの許可は、届いた文のまま
+        self.send("Notification", 104.0, message="Claude needs your permission to use Bash", notification_type="permission_prompt")
+        self.assertEqual(self.row(), ("permission", "Claude needs your permission to use Bash", 104.0))
+
     def test_pre_and_post_swapped(self):
         self.send("UserPromptSubmit", 100.0, prompt="やって")
         self.tool("PreToolUse", 101.0, name="Grep")

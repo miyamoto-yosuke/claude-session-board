@@ -241,6 +241,8 @@ def record(data, now=None):
             detail = str(data.get("message") or "")
             ntype = str(data.get("notification_type") or "")
             if "permission" in ntype or "permission" in detail.lower():
+                import placing  # 質問のカードの知らせは、「許可」の文のまま出さない（カード・通知・写しのどこでも同じ文になるよう、ここで替える）
+                detail = placing.permission_text(detail)
                 update(state="permission", detail=detail)
         elif ev == "Stop":
             detail = "応答完了"
