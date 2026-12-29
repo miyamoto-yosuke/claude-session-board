@@ -147,8 +147,9 @@ function render() {
         : `<span class="chip" style="color:var(--muted)">${u.label} 残り${u.remaining}%</span>`;
     })(),
   ].filter(Boolean).join("");
-  document.title = (state.dev ? "【試し用】" : "") + (nA ? `(${nA}) ` : "") + "セッションボード";
+  document.title = (state.demo ? "【見本】" : state.dev ? "【試し用】" : "") + (nA ? `(${nA}) ` : "") + "セッションボード";
   document.body.classList.toggle("dev", !!state.dev);
+  document.body.classList.toggle("demo", !!state.demo);
   notifyChanges(kinds);
 }
 

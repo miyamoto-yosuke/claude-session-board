@@ -48,7 +48,8 @@ import summarize  # noqa: E402
 import triage  # noqa: E402
 
 PORT = int(os.environ.get("SESSION_BOARD_PORT", 4777))
-DEV = bool(os.environ.get("SESSION_BOARD_DEV"))  # 試し用のボード（dev-board.cmd）：通知とバックアップをしない
+DEMO = bool(os.environ.get("SESSION_BOARD_DEMO"))  # 見本のボード（tools/demo.py）：作りもののデータを見せる
+DEV = DEMO or bool(os.environ.get("SESSION_BOARD_DEV"))  # 試し用のボード（dev-board.cmd）：通知とバックアップをしない
 PID_PATH = os.path.join(db.STATUS_DIR, "server.pid")  # 入れ直し（restart.py）が、止める相手を知るため
 INFER_WINDOW = 12 * 3600      # フック導入前のセッションを、ログの更新日時から推定表示する範囲
 INFER_RUNNING = 90            # ログの更新がこの秒数以内なら実行中と推定する
@@ -792,7 +793,7 @@ def snapshot(con):
     except Exception as err:
         print(f"自動タスクの一覧を作れませんでした: {err!r}", file=sys.stderr)
         auto = []
-    return {"rev": db.rev(con), "now": now, "tz_offset": tz_offset, "dev": DEV, "sessions": out, "tasks": tasks, "autotasks": auto,
+    return {"rev": db.rev(con), "now": now, "tz_offset": tz_offset, "dev": DEV, "demo": DEMO, "sessions": out, "tasks": tasks, "autotasks": auto,
             "usage": db.usage_pace(con, now), "fable": db.fable_state(con, now), "pending_summaries": pending_summaries(con, now)}
 
 

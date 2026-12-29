@@ -6,6 +6,10 @@ of "next tasks" beside them.
 
 日本語の説明は [README.ja.md](README.ja.md) にあります。
 
+![The board, filled with sample data](images/board.png)
+
+*The board with made-up sample data — see [Try it without installing](#try-it-without-installing).*
+
 > **Status.** This is a personal tool that one person uses every day, published in case it is useful to
 > others. The screen text is in Japanese. It is developed on Windows, the test suite and a full
 > hook → server → restart round trip also pass on Linux, and macOS support is written but has not yet
@@ -26,6 +30,23 @@ of "next tasks" beside them.
 
 Everything is local. The data lives in `~/.claude/status/board.db` and nothing is sent anywhere unless you
 set up the optional remote copy yourself.
+
+## Try it without installing
+
+```sh
+git clone https://github.com/miyamoto-yosuke/claude-session-board.git
+cd claude-session-board
+python3 tools/demo.py     # Windows: py -3 tools/demo.py
+```
+
+This starts a separate board on port 4778, filled with made-up sessions and tasks, and opens it in your
+browser. It does not read your own sessions and does not touch `~/.claude/settings.json`; its data lives in
+a temporary folder that is removed when you stop it with Ctrl+C. The two running sessions keep moving, so you
+can see the page update live. The pictures on this page were taken this way.
+
+In a narrow window (or on a phone) the same board folds into one column:
+
+<img src="images/board-narrow.png" width="340" alt="The board in a narrow window">
 
 ## Requirements
 

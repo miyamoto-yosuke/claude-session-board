@@ -5,6 +5,10 @@
 
 English: [README.md](README.md)
 
+![見本のデータを入れたボード](images/board.png)
+
+*作りものの見本を入れた画面です（[入れずに試す](#入れずに試す)）。*
+
 > **いまの状態。** 1 人が毎日使っている道具を、役に立つかもしれないので公開したものです。画面の文は日本語です。
 > Windows で作っています。Linux では、テストと「フック → 起動 → 再起動」の一連が通ることを確かめました。
 > macOS 用の書き分けは入っていますが、実機ではまだ確かめていません。
@@ -21,6 +25,22 @@ English: [README.md](README.md)
 - **任意（はじめは無効）：** スマホから見る読むだけの写し（Cloudflare Worker ＋ Cloudflare Access。`remote/`）、デスクトップアプリのパネル（`mod/`）。
 
 データは手元だけに置きます（`~/.claude/status/board.db`）。写しを自分で設定しないかぎり、どこにも送りません。
+
+## 入れずに試す
+
+```sh
+git clone https://github.com/miyamoto-yosuke/claude-session-board.git
+cd claude-session-board
+python3 tools/demo.py     # Windows は py -3 tools/demo.py
+```
+
+作りもののセッションとタスクを入れた別のボードが、ポート 4778 で立ち上がり、ブラウザーで開きます。
+自分のセッションは読みません。`~/.claude/settings.json` にも触りません。データは一時フォルダに置き、Ctrl+C で止めると消します。
+動いている 2 つのセッションは少しずつ進むので、画面がその場で変わる様子を見られます。このページの画像は、この方法で撮りました。
+
+幅の狭いウィンドウ（スマホ）では、同じボードが 1 列になります。
+
+<img src="images/board-narrow.png" width="340" alt="幅の狭いウィンドウでのボード">
 
 ## 必要なもの
 
