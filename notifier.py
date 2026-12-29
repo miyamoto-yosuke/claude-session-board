@@ -16,7 +16,7 @@ import time
 
 import db
 import notify
-from placing import PARK, STALL, stop_label  # 判定の基準は placing.py の1か所
+from placing import PARK, STALL, permission_label, stop_label  # 判定の基準は placing.py の1か所
 
 CONFIG_PATH = os.path.join(db.STATUS_DIR, "config.json")
 DEFAULTS = {
@@ -60,7 +60,7 @@ def kind_of(row, now):
 
 def label_of(kind, row):
     return {
-        "permission": "許可待ち",
+        "permission": permission_label(row["detail"]),
         "stopped": stop_label(row["detail"]),
         "stalled": "応答なし?",
         "idle": "完了",

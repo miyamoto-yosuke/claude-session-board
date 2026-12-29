@@ -23,6 +23,12 @@ class Placing(unittest.TestCase):
 
     def test_attention(self):
         self.assertEqual(self.place(sess("permission", 60)), ("attention", "許可待ち", False))
+        self.assertEqual(self.place(sess("permission", 60, detail="Claude needs your permission to use Bash")), ("attention", "許可待ち", False))
+        # 質問のカード（AskUserQuestion）も「許可」の知らせで届く。待っているのは答えなので、「質問」と出す
+        self.assertEqual(self.place(sess("permission", 60, detail="Claude needs your permission to use AskUserQuestion")),
+                         ("attention", "質問", False))
+        self.assertEqual(self.place(sess("permission", 60, detail="Claude needs your permission to use mcp__x__AskUserQuestion")),
+                         ("attention", "質問", False))
         self.assertEqual(self.place(sess("stopped", 60, detail="Usage limit reached")), ("attention", "上限で停止", False))
         self.assertEqual(self.place(sess("stopped", 60, detail="OAuth token expired")), ("attention", "ログイン切れで停止", False))
         self.assertEqual(self.place(sess("stopped", 60, detail="500")), ("attention", "エラーで停止", False))

@@ -30,6 +30,15 @@ def stop_label(detail):
     return "エラーで停止"
 
 
+QUESTION_TOOL = re.compile(r"permission to use (?:\S+__)?AskUserQuestion\b", re.I)
+
+
+def permission_label(detail):
+    """「許可待ち」の見出し。Claude が質問のカード（AskUserQuestion）を出したときも、知らせの文は
+    「Claude needs your permission to use AskUserQuestion」で届く。待っているのは許可ではなく答えなので、「質問」と出す。"""
+    return "質問" if QUESTION_TOOL.search(detail or "") else "許可待ち"
+
+
 def _place(s, has_open, now, acked, need=None):
     age = now - (s.get("updated_at") or 0)
     state = s.get("state")
@@ -53,7 +62,7 @@ def _place(s, has_open, now, acked, need=None):
             return "leftover", "やり残し", False
         return ("parked", "保留（推定）", False) if stars > 0 else None
     if state == "permission":
-        return "attention", "許可待ち", False
+        return "attention", permission_label(s.get("detail")), False
     if state == "running":
         return ("attention", "応答なし?", True) if age > STALL else ("running", "実行中", False)
     if state == "background":  # 応答は終わったが、裏で動かした作業が終わっていない
