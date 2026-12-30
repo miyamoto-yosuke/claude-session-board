@@ -283,11 +283,13 @@ class ReadOnly(unittest.TestCase):
         self.assertEqual(used - sets["WRITE_ACTS"] - sets["READ_ACTS"], set())
 
     def test_link_pattern_matches_builder(self):
-        """readonly.js が通すリンクの形は、build.py が作る形と同じ"""
-        src = read("snapshot", "src", "readonly.js")
+        """画面（js/rows.js の openLink）が通すリンクの形は、build.py とサーバー（shortlist.web_url）が作る形と同じ"""
+        src = read("js", "rows.js")
         self.assertIn(r"/^https:\/\/claude\.ai\/code\/session_[A-Za-z0-9]+$/", src)
         url = build.links_from([{"cliSessionId": "a", "bridgeSessionIds": ["session_01AAAAAAAAAAAA"]}])["a"]
         self.assertRegex(url, r"^https://claude\.ai/code/session_[A-Za-z0-9]+$")
+        import shortlist
+        self.assertEqual(shortlist.web_url({"bridgeSessionIds": ["session_01AAAAAAAAAAAA"]}), url)
 
 
 class Connector(unittest.TestCase):

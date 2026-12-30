@@ -27,29 +27,7 @@ window.snapshotRefuse = () => {
   setTimeout(() => { const t = window.snapshotText(); if (t) { state = JSON.parse(t); render(); } }, 0);
 };
 
-// 「開く」：そのセッションの Remote Control のページ（claude.ai）へのリンクを、行とカードに足す。
-// 描き直しのたびに、まだ無い所へ足す（ボードの描き方は変えない）
-const RO_LINK = /^https:\/\/claude\.ai\/code\/session_[A-Za-z0-9]+$/;
-function roLinks() {
-  if (!state) return;
-  const by = new Map(state.sessions.filter((s) => RO_LINK.test(s.web_link || "")).map((s) => [s.session_id, s.web_link]));
-  const phoneBy = new Map(state.sessions.map((s) => [s.session_id, s.phone === "sleep" || s.phone === "off"]));
-  for (const el of document.querySelectorAll("[data-sess]")) {
-    const url = by.get(el.dataset.sess), row = el.classList.contains("row");
-    const box = el.querySelector(row ? ".rbtns" : ".actions");
-    if (!url || !box || box.querySelector(".snap-open")) continue;
-    const a = document.createElement("a");
-    a.className = "snap-open"; a.href = url; a.target = "_blank"; a.rel = "noopener";
-    // PC で止まっている・Remote Control が入っていないセッションは、開いても読むだけになる（入力欄が出ない）
-    const asleep = phoneBy.get(el.dataset.sess);
-    a.textContent = asleep ? tr("読む") : tr("開く");
-    a.title = asleep ? tr("claude.ai で読めます（PC で止まっているので、指示は送れません）") : tr("このセッションを claude.ai（Remote Control）で開く");
-    if (asleep) a.classList.add("asleep");
-    if (row) box.append(a); else box.prepend(a);
-  }
-}
-const roRender = render;
-render = function () { const r = roRender.apply(this, arguments); roLinks(); return r; };
+// 「開く」（そのセッションの claude.ai のページへのリンク）は、ボードが自分で描く（js/rows.js の openLink。2026-12-30 から、手元のボードにも出す）
 
 // 「写し」と、いつの時点かを出す（日本時間）
 // 更新の予定を帯に出す：ふだんは間隔、夜中の休みの間は「休み・次はいつ」、休みでもないのに古いときは「止まっているかもしれない」
@@ -90,5 +68,4 @@ window.snapshotReady = (st) => {  // 新しい状態が届くたびに呼ばれ�
   $("snap-extra").textContent = (st.snapshot_no_hints ? tr(" 応答の文は載せていません。") : "")
     + (st.snapshot_masked ? tr` 内容に配慮して、${st.snapshot_masked} 件のセッションは、文を伏せています。` : "");
   roSched(st);
-  roLinks();
 };

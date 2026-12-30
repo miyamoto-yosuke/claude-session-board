@@ -267,6 +267,7 @@ document.addEventListener("submit", (e) => {
 });
 
 document.addEventListener("click", async (e) => {
+  if (e.target.closest("a.snap-open")) return;  // 「開く」は、行を開かずにリンクへ進む
   const el = e.target.closest("[data-act]");
   if (!el) return;
   const act = el.dataset.act;

@@ -21,6 +21,8 @@ English: [README.md](README.md)
   どのセッションからでも、Claude が `nexttask.py` でタスクを足せます。
 - **通知。** セッションがあなたを待つと知らせます（Windows は通知領域のアイコン、macOS は `osascript`、Linux は `notify-send`）。
 - **自動タスク。** Claude のデスクトップアプリのスケジュール実行を、前回の結果つきで並べます。
+- **開く。** デスクトップアプリが Remote Control につないだセッションには、claude.ai のページを開く「開く」が出ます
+  （PC ではブラウザーのタブ、スマホでは Claude のアプリ）。デスクトップアプリの画面を切り替えるものではありません。
 - **検索**、案件ごとのまとめ、「何を求めているか」の 1 行、古いタスクを片付ける「整理」タブ。
 - **任意（はじめは無効）：** スマホから見る読むだけの写し（Cloudflare Worker ＋ Cloudflare Access。`remote/`）、デスクトップアプリのパネル（`mod/`）。
 

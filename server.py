@@ -418,7 +418,7 @@ def lighten(snap):
 
 PANEL_PAST = 12  # パネルが「これまでの応答」に並べるのは8件。済みを押して次が上がる分を見込んで、少し多めに文を残す
 _PANEL_MOVING = ("attention", "running")
-_PANEL_UNUSED = ("case", "app_link", "lane", "started_at", "ended_at", "auto_count")  # パネルが読まない項目
+_PANEL_UNUSED = ("case", "app_link", "web_link", "lane", "started_at", "ended_at", "auto_count")  # パネルが読まない項目
 _PANEL_COUNTED = ("session_id", "kind", "state", "label", "stars", "acked", "stalled", "updated_at", "prompt_at", "asked_at")  # 件数に数えるだけのものに残す項目
 _PANEL_TASK_UNUSED = ("triage", "touched_at", "kept_at", "kept_kind", "sent_at", "dropped", "due")
 
@@ -765,9 +765,12 @@ def snapshot(con):
     topics = {r["session_id"]: r for r in con.execute("SELECT * FROM topics")}
     cases, missing = {}, []
     started = osdep.app_started()
+    web = app_sessions.web_links()
     for s in out:
         s["can_send"] = s["session_id"] in app or bool(app_sessions.app_id(s["session_id"]))
         s["app_link"] = app.get(s["session_id"])
+        if web.get(s["session_id"]):
+            s["web_link"] = web[s["session_id"]]   # claude.ai（Remote Control）のページ。画面の「開く」（js/rows.js の openLink）
         s["phone"] = placing.phone(s, app_sessions.remote_on(s["session_id"]), started)   # スマホから使えるか（カードの印）
         if s["session_id"] in app_sessions.task_sids:
             s["task_run"] = True   # 自動タスクが始めたセッション（終わると止まるのがふつうなので、画面は「停止中」の印を出さない）

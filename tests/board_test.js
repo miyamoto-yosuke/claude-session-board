@@ -188,6 +188,21 @@ test("今日の整理の順：理由の重い順（期限が過ぎた → 近い
   run("state = null");
 });
 
+test("openLink：claude.ai のセッションのページだけをリンクにする。止まっているものは「読む」", () => {
+  const url = "https://claude.ai/code/session_01AAAAAAAAAAAA";
+  const on = run(`openLink({ web_link: "${url}", phone: "on" })`);
+  assert.ok(on.includes(`href="${url}"`) && on.includes('target="_blank"') && on.includes('rel="noopener"') && on.includes(">開く</a>"), on);
+  assert.ok(!on.includes("asleep"), on);
+  for (const phone of ["sleep", "off"]) {
+    const off = run(`openLink({ web_link: "${url}", phone: "${phone}" })`);
+    assert.ok(off.includes('class="snap-open asleep"') && off.includes(">読む</a>"), off);
+  }
+  for (const bad of ["", "javascript:alert(1)", "https://example.com/code/session_01AAAAAAAAAAAA", url + "/../x", url + '"><b>']) {
+    assert.strictEqual(run(`openLink({ web_link: ${JSON.stringify(bad)} })`), "", bad);
+  }
+  assert.strictEqual(run("openLink({})"), "");
+});
+
 test("タスクのタブ：たたんでいるときに押すと、開いて切り替える", () => {
   run(`var keepRender = render; render = () => {}; tw.fold = true; tw.view = "now"; taskAction("tview", { dataset: { v: "later" } });`);
   assert.strictEqual(run(`JSON.stringify([tw.fold, tw.view])`), '[false,"later"]');

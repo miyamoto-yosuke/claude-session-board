@@ -243,6 +243,17 @@ function phoneChip(s, row) {
   return `<span class="ph ph-${s.phone}" title="${esc(p[1])}">${row && s.phone === "off" ? tr("未接続") : p[0]}</span>`;
 }
 
+// 「開く」：そのセッションの Remote Control のページ（claude.ai）を、ブラウザーの別のタブで開く。
+// アプリの画面をそのセッションに切り替えるものではない（アプリに、その入口が無い）。スマホでは、Claude のアプリで開く。
+// 番地は、アプリが Remote Control につないだことのあるセッションだけにある（無いものには出さない）。
+// PC で止まっている・Remote Control が入っていないセッションは、開いても読むだけになる（入力欄が出ない）ので「読む」と出す
+const WEB_LINK = /^https:\/\/claude\.ai\/code\/session_[A-Za-z0-9]+$/;
+function openLink(s) {
+  if (!WEB_LINK.test(s.web_link || "")) return "";
+  const asleep = s.phone === "sleep" || s.phone === "off";
+  const tip = asleep ? tr("claude.ai で読めます（PC で止まっているので、指示は送れません）") : tr("このセッションを claude.ai（Remote Control）で開く");
+  return `<a class="snap-open${asleep ? " asleep" : ""}" href="${esc(s.web_link)}" target="_blank" rel="noopener" title="${tip}">${asleep ? tr("読む") : tr("開く")}</a>`;
+}
 function cardHtml(s, c, tasks, now) {
   const open = tasks.some((t) => !t.done);
   const sid = esc(s.session_id);
@@ -266,7 +277,7 @@ function cardHtml(s, c, tasks, now) {
     ${tasks.length ? `<ul class="tasks">${taskItems(tasks)}</ul>` : ""}
     ${addOpen === s.session_id ? `<form class="add" data-sid="${sid}"><textarea rows="1" data-key="add:${sid}" data-addfor="${sid}" placeholder="${tr`次にやることを入力して Enter（Shift+Enter で改行・Esc でやめる）`}"></textarea></form>` : ""}
     <div class="actions">
-      ${past ? (s.acked ? `<button class="link" data-act="unack" data-sid="${sid}">${tr`済みを取り消す`}</button>`
+      ${openLink(s)}${past ? (s.acked ? `<button class="link" data-act="unack" data-sid="${sid}">${tr`済みを取り消す`}</button>`
         : `<button class="primary" data-act="ack" data-sid="${sid}" title="${tr`対応した・見た印を付けて、一覧から片付ける（8秒間は元に戻せます。「すべて」で見られ、次の応答が来ると戻ります）`}">${tr`済み`}</button>`) : ""}
       ${hasAsk ? `<button class="link" data-act="hint" data-sid="${sid}">${hintOpen ? tr("全文を閉じる") : tr("全文")}</button>` : ""}
       ${c.kind !== "ended" && addOpen !== s.session_id ? `<button class="link plus" data-act="addopen" data-sid="${sid}">${tr`＋ 次にやること`}</button>` : ""}
@@ -299,7 +310,7 @@ function rowHtml(s, c, tasks, now) {
     ${past ? `<span class="rmark" title="${tr`応答の中身から自動で付けた目印です（参考）`}">${markOf(s)}</span>`
       : `<span class="time" data-time="${sid}"${paneMQ.matches ? ' data-short="1"' : ""} title="${esc(timeText(s, c, now))}">${when}</span>`}
     <span class="rbtns">${!past ? "" : s.acked ? `<button class="link" data-act="unack" data-sid="${sid}" title="${tr`済みを取り消す`}">${tr`戻す`}</button>`
-      : `<button data-act="ack" data-sid="${sid}" title="${tr`対応した・見た印を付けて、一覧から片付ける（8秒間は元に戻せます。「すべて」で見られ、次の応答が来ると戻ります）`}">${tr`済み`}</button>`}</span>
+      : `<button data-act="ack" data-sid="${sid}" title="${tr`対応した・見た印を付けて、一覧から片付ける（8秒間は元に戻せます。「すべて」で見られ、次の応答が来ると戻ります）`}">${tr`済み`}</button>`}${openLink(s)}</span>
   </div>`;
 }
 

@@ -25,6 +25,8 @@ of "next tasks" beside them.
   Claude can add tasks for you from any session with `nexttask.py`.
 - **Notifications** when a session needs you (Windows tray icon; `osascript` on macOS; `notify-send` on Linux).
 - **Scheduled tasks** of the Claude desktop app are listed with their last result.
+- **Open.** Sessions that the desktop app has connected to Remote Control get an *Open* link to their page on
+  claude.ai (a browser tab on a computer, the Claude app on a phone). It does not switch the desktop app itself.
 - **Search**, per-project grouping, a one-line "what is it asking" summary, and a "tidy" tab for stale tasks.
 - **Optional, off by default:** a read-only copy you can open from a phone, served by a Cloudflare Worker
   behind Cloudflare Access (`remote/`), and a panel for the Claude desktop app (`mod/`).
