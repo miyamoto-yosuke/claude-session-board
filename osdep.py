@@ -100,10 +100,10 @@ def ui_lang(platform=None, env=None, home=None):
 
 # ---- 開く・起動する ----
 def open_url(url):
-    """ふだんのブラウザで開く。"""
+    """OS に渡して開く：ボードの URL は、ふだんのブラウザで。claude:// のリンクは、Claude のアプリで（そのセッションに切り替わる）。"""
     try:
         if WINDOWS:
-            os.startfile(url)  # noqa: S606（開くのは、呼ぶ側が決めたボードの URL だけ）
+            os.startfile(url)  # noqa: S606（開くのは、呼ぶ側が決めたもの：ボードの URL と、サーバーが組み立てたアプリのリンクだけ）
         else:
             import webbrowser
             webbrowser.open(url)

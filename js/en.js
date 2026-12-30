@@ -267,6 +267,8 @@ const EN = {
 "開く": "Open",
 "claude.ai で読めます（PC で止まっているので、指示は送れません）": "Readable on claude.ai (it is stopped on the computer, so you cannot send prompts)",
 "このセッションを claude.ai（Remote Control）で開く": "Open this session on claude.ai (Remote Control)",
+"このセッションを Claude のアプリで開く": "Open this session in the Claude app",
+"アプリで開けませんでした": "Could not open it in the app",
 "{} 時間": "{0} hours",
 "{} 分": "{0} min",
 " 夜中の {}〜{} 時は、更新を休んでいます（次は {} 時すぎ）。": " Updates pause between {0}:00 and {1}:00 at night (next one after {2}:00).",

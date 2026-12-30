@@ -247,8 +247,13 @@ function phoneChip(s, row) {
 // アプリの画面をそのセッションに切り替えるものではない（アプリに、その入口が無い）。スマホでは、Claude のアプリで開く。
 // 番地は、アプリが Remote Control につないだことのあるセッションだけにある（無いものには出さない）。
 // PC で止まっている・Remote Control が入っていないセッションは、開いても読むだけになる（入力欄が出ない）ので「読む」と出す
+// 手元のボードでは、アプリのリンク（claude://…。サーバーの app_open）があればそれを使う：押すと、Claude のアプリがそのセッションに切り替わる。
+// 押したときは、リンクへ進まずにサーバーへ頼む（js/actions.js の appOpen。アプリの中のブラウザー欄では、claude:// のリンクが無視されるため）。
+// 写しには配らない（その PC のアプリの中だけで通じる番号なので）。写しと、アプリが知らないセッションは、claude.ai のページ
 const WEB_LINK = /^https:\/\/claude\.ai\/code\/session_[A-Za-z0-9]+$/;
+const APP_LINK = /^claude:\/\/claude\.ai\/[a-z]+\/local_[0-9a-f-]{36}$/;
 function openLink(s) {
+  if (APP_LINK.test(s.app_link || "")) return `<a class="snap-open" data-appsid="${esc(s.session_id)}" href="${esc(s.app_link)}" title="${tr("このセッションを Claude のアプリで開く")}">${tr("開く")}</a>`;
   if (!WEB_LINK.test(s.web_link || "")) return "";
   const asleep = s.phone === "sleep" || s.phone === "off";
   const tip = asleep ? tr("claude.ai で読めます（PC で止まっているので、指示は送れません）") : tr("このセッションを claude.ai（Remote Control）で開く");

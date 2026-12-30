@@ -266,8 +266,18 @@ document.addEventListener("submit", (e) => {
   }).catch(() => {});
 });
 
+// 「開く」（アプリのリンク）：サーバー（この PC）に頼んで、Claude のアプリをそのセッションに切り替える
+async function appOpen(sid) {
+  const r = await fetch(`/api/sessions/${encodeURIComponent(sid)}/open`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => null);
+  if (!r || !r.ok) toast(tr("アプリで開けませんでした"));
+}
+
 document.addEventListener("click", async (e) => {
-  if (e.target.closest("a.snap-open")) return;  // 「開く」は、行を開かずにリンクへ進む
+  const open = e.target.closest("a.snap-open");
+  if (open) {  // 「開く」は、行を開かない。アプリのリンクはサーバーに頼み、claude.ai のページはリンクへ進む
+    if (open.dataset.appsid) { e.preventDefault(); appOpen(open.dataset.appsid); }
+    return;
+  }
   const el = e.target.closest("[data-act]");
   if (!el) return;
   const act = el.dataset.act;

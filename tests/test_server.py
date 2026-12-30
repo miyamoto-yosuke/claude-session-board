@@ -51,6 +51,23 @@ class Guard(unittest.TestCase):
         # パネル・コマンドは Origin を付けない
         self.assertEqual(self.ask("POST", "/api/usage/claim")[0], 200)
 
+    def test_open_in_app(self):
+        """「開く」：サーバーが組み立てたアプリのリンクだけを OS に渡す。アプリが知らないセッションは 404 で、何も開かない"""
+        opened, real = [], server.osdep.open_url
+        server.osdep.open_url = lambda url: opened.append(url) or True
+        try:
+            aid = "local_01234567-89ab-cdef-0123-456789abcdef"
+            self.assertEqual(self.ask("POST", "/api/sessions/open-none/open")[0], 404)
+            self.ask("POST", "/api/sessions/open-a/app", body=json.dumps({"app_id": aid, "link": "https://evil.example/x"}))
+            self.assertEqual(self.ask("POST", "/api/sessions/open-a/open")[0], 200)   # 形の違うリンクは使わず、IDから組み立てる
+            self.ask("POST", "/api/sessions/open-b/app", body=json.dumps({"app_id": aid, "link": "claude://claude.ai/other/" + aid}))
+            self.assertEqual(self.ask("POST", "/api/sessions/open-b/open")[0], 200)
+            self.assertEqual(opened, ["claude://claude.ai/epitaxy/" + aid, "claude://claude.ai/other/" + aid])
+            self.assertEqual(self.ask("POST", "/api/sessions/open-a/open", origin="https://evil.example")[0], 403)
+            self.assertEqual(len(opened), 2)
+        finally:
+            server.osdep.open_url = real
+
     def test_queue(self):
         """席を離れているときの「短い列」：文で返る。入口の確認は、ほかの口と同じ"""
         status, out = self.ask("GET", "/api/queue")
@@ -322,6 +339,18 @@ class Bind(unittest.TestCase):
             self.assertGreater(httpd.server_port, 0)
         finally:
             httpd.server_close()
+
+
+class AppOpen(unittest.TestCase):
+    def test_アプリの中で開くリンク(self):
+        """知らせてきたリンクがあればそれ。無ければアプリのセッションIDから組み立てる。形の違うものは使わない"""
+        aid = "local_01234567-89ab-cdef-0123-456789abcdef"
+        self.assertEqual(server.app_open(None, aid), "claude://claude.ai/epitaxy/" + aid)
+        self.assertEqual(server.app_open("claude://claude.ai/other/" + aid, aid), "claude://claude.ai/other/" + aid)
+        self.assertEqual(server.app_open("javascript:alert(1)", aid), "claude://claude.ai/epitaxy/" + aid)
+        self.assertEqual(server.app_open("https://example.com/" + aid, None), None)
+        self.assertIsNone(server.app_open(None, "local_../x"))
+        self.assertIsNone(server.app_open(None, None))
 
 
 class IsoTime(unittest.TestCase):

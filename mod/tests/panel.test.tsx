@@ -321,6 +321,22 @@ test('カード：セッション名（小さく）・作業名・1行要約。�
   await ui.unmount()
 })
 
+test('「開く」：claude.ai のセッションの番地があるカードにだけ出す。止まっているものは「読む」', async ($, on) => {
+  const url = 'https://claude.ai/code/session_01AAAAAAAAAAAA'
+  const state = { ...STATE, sessions: [
+    { ...STATE.sessions[0], session_id: 'w1', web_link: url, phone: 'on' },
+    { ...STATE.sessions[0], session_id: 'w2', web_link: url + 'B', phone: 'sleep' },
+    { ...STATE.sessions[0], session_id: 'w3', web_link: 'javascript:alert(1)', phone: 'on' },
+    { ...STATE.sessions[0], session_id: 'w4' },
+  ] }
+  engine(on, state)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const links = (await ui.findAll({ type: 'Link' })).filter((l: any) => String(l.props?.href ?? '').startsWith('https://claude.ai/'))
+  expect(links.map((l: any) => [l.props.href, (l.children ?? []).join('')])).toEqual([[url, '開く'], [url + 'B', '読む']])
+  await ui.unmount()
+})
+
 test('配信は、パネル向けに絞ったものを取る。頭だけの応答は、「全文を表示」で全文を取りに行く', async ($, on) => {
   const state = { ...STATE, auto_alerts: 2, sessions: [
     { session_id: 'h1', state: 'idle', title: '長い応答', cwd: 'C:/projects/h', updated_at: NOW - 600, stars: 0, kind: 'idle', label: '完了', lane: 'you', project: 'h',

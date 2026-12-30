@@ -416,9 +416,27 @@ def lighten(snap):
     return out
 
 
+# アプリの中でそのセッションを開くリンク。Claude のアプリが自分で出す形（get_session の link。パネルが知らせてくる）で、
+# 外のブラウザーで押しても、アプリがそのセッションに切り替わる（2026-12-30 に確かめた。Windows のアプリ 19.56994）。
+# パネルが知らせていないセッションは、アプリのセッションID（local_…）から同じ形に組み立てる。
+# 形はアプリが決めるもので、変わりうる：切り替わらなくなったら、パネルが知らせてくる link の形（app_sessions 表）と見比べる
+APP_OPEN = "claude://claude.ai/epitaxy/"
+_APP_LINK = re.compile(r"^claude://claude\.ai/[a-z]+/local_[0-9a-f-]{36}$")
+_APP_ID = re.compile(r"^local_[0-9a-f-]{36}$")
+
+
+def app_open(reported, app_id):
+    """アプリの中でそのセッションを開くリンク。知らせてきたリンクがあればそれ、無ければアプリのセッションIDから組み立てる。どちらも無ければ None"""
+    if reported and _APP_LINK.match(reported):
+        return reported
+    if app_id and _APP_ID.match(app_id):
+        return APP_OPEN + app_id
+    return None
+
+
 PANEL_PAST = 12  # パネルが「これまでの応答」に並べるのは8件。済みを押して次が上がる分を見込んで、少し多めに文を残す
 _PANEL_MOVING = ("attention", "running")
-_PANEL_UNUSED = ("case", "app_link", "web_link", "lane", "started_at", "ended_at", "auto_count")  # パネルが読まない項目
+_PANEL_UNUSED = ("case", "app_link", "lane", "started_at", "ended_at", "auto_count")  # パネルが読まない項目
 _PANEL_COUNTED = ("session_id", "kind", "state", "label", "stars", "acked", "stalled", "updated_at", "prompt_at", "asked_at")  # 件数に数えるだけのものに残す項目
 _PANEL_TASK_UNUSED = ("triage", "touched_at", "kept_at", "kept_kind", "sent_at", "dropped", "due")
 
@@ -768,7 +786,7 @@ def snapshot(con):
     web = app_sessions.web_links()
     for s in out:
         s["can_send"] = s["session_id"] in app or bool(app_sessions.app_id(s["session_id"]))
-        s["app_link"] = app.get(s["session_id"])
+        s["app_link"] = app_open(app.get(s["session_id"]), app_sessions.app_id(s["session_id"]))   # 画面の「開く」（手元のボードだけ。写しには配らない）
         if web.get(s["session_id"]):
             s["web_link"] = web[s["session_id"]]   # claude.ai（Remote Control）のページ。画面の「開く」（js/rows.js の openLink）
         s["phone"] = placing.phone(s, app_sessions.remote_on(s["session_id"]), started)   # スマホから使えるか（カードの印）
@@ -1081,6 +1099,16 @@ class Handler(BaseHTTPRequestHandler):
                 )
                 db.bump(con)
                 self.send_json({"id": cur.lastrowid})
+            elif len(p) == 4 and p[:2] == ["api", "sessions"] and p[3] == "open":
+                # 「開く」：Claude のアプリを、そのセッションに切り替える。この PC のサーバーが、アプリのリンク（app_open）を OS に渡す。
+                # リンクを画面でそのまま押す形だと、アプリの中のブラウザー欄では何も起きない（2026-12-30 に確かめた）。
+                # 開くのは、サーバーが自分で組み立てた claude:// のリンクだけ（画面から番地は受け取らない）
+                row = con.execute("SELECT link, app_id FROM app_sessions WHERE session_id = ?", (p[2],)).fetchone()
+                link = app_open(row[0] if row else None, (row[1] if row else None) or app_sessions.app_id(p[2]))
+                if link and osdep.open_url(link):
+                    self.send_json({"ok": True})
+                else:
+                    self.send_json({"error": "no app link"}, 404)
             elif len(p) == 4 and p[:2] == ["api", "sessions"] and p[3] == "ack":
                 # 「確認済み」：完了した応答を見た印。次の指示・次の応答で外れる（hook.py）
                 if body.get("acked", True):

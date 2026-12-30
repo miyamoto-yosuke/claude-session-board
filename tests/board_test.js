@@ -203,6 +203,20 @@ test("openLink：claude.ai のセッションのページだけをリンクに�
   assert.strictEqual(run("openLink({})"), "");
 });
 
+test("openLink：アプリのリンク（claude://…）があれば、それを使う。同じタブで開く（アプリに渡すだけなので）", () => {
+  const app = "claude://claude.ai/epitaxy/local_01234567-89ab-cdef-0123-456789abcdef";
+  const url = "https://claude.ai/code/session_01AAAAAAAAAAAA";
+  for (const phone of ["on", "sleep", "off"]) {
+    const a = run(`openLink({ session_id: "s1", app_link: "${app}", web_link: "${url}", phone: "${phone}" })`);
+    assert.ok(a.includes(`href="${app}"`) && a.includes('data-appsid="s1"') && a.includes(">開く</a>") && !a.includes("target=") && !a.includes("asleep"), a);
+  }
+  for (const bad of ["claude://evil.example/epitaxy/local_01234567-89ab-cdef-0123-456789abcdef", "javascript:alert(1)", app + "/x", "claude://claude.ai/epitaxy/../local_x"]) {
+    const a = run(`openLink({ app_link: ${JSON.stringify(bad)}, web_link: "${url}", phone: "on" })`);
+    assert.ok(a.includes(`href="${url}"`) && !a.includes("data-appsid"), bad);   // 形の違うものは使わず、claude.ai のページにする
+    assert.strictEqual(run(`openLink({ app_link: ${JSON.stringify(bad)} })`), "", bad);
+  }
+});
+
 test("タスクのタブ：たたんでいるときに押すと、開いて切り替える", () => {
   run(`var keepRender = render; render = () => {}; tw.fold = true; tw.view = "now"; taskAction("tview", { dataset: { v: "later" } });`);
   assert.strictEqual(run(`JSON.stringify([tw.fold, tw.view])`), '[false,"later"]');

@@ -15,6 +15,8 @@ export type BoardSession = {
   updatedAt: number
   promptAt: number | null
   canSend: boolean
+  webLink: string | null // claude.ai（Remote Control）のページの番地。つないだことのないセッションは null
+  isAsleep: boolean     // PC で止まっている・Remote Control が入っていない（開いても読むだけになる）
   kind: string | null   // サーバーが決めた区画の種類（placing.py）。null は出さない
   label: string
   isStalled: boolean

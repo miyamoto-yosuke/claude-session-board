@@ -109,6 +109,9 @@ function oneLine(text: string): string {
   return lines.length > 1 ? `${lines[0]} …（${lines.length}行）` : text
 }
 
+// 「開く」に使う番地の形（ボードの js/rows.js の WEB_LINK と同じ）。ほかの形のものはリンクにしない
+const WEB_LINK = /^https:\/\/claude\.ai\/code\/session_[A-Za-z0-9]+$/
+
 function toBoard(raw: any): Board {
   const sessions: BoardSession[] = (raw.sessions ?? []).map((s: any) => ({
     id: String(s.session_id),
@@ -127,6 +130,8 @@ function toBoard(raw: any): Board {
     updatedAt: Number(s.updated_at ?? 0),
     promptAt: s.prompt_at ? Number(s.prompt_at) : null,
     canSend: Boolean(s.can_send),
+    webLink: WEB_LINK.test(String(s.web_link ?? '')) ? String(s.web_link) : null,
+    isAsleep: s.phone === 'sleep' || s.phone === 'off',
     kind: s.kind ? String(s.kind) : null,
     label: String(s.label ?? ''),
     isStalled: Boolean(s.stalled),
@@ -672,6 +677,8 @@ export const register: Register = on => {
             {(!hasAsk || openText.includes(s.id)) && textBlock(s, body, !showHint)}
             <Box flexDirection="row" justifyContent="space-between" alignItems="center" gap={2}>
               <Box flexDirection="row" gap={2} alignItems="center">
+                {/* 開く：そのセッションの claude.ai のページ。アプリの中で切り替わるかは、アプリの面が決める（試験中。2026-12-30） */}
+                {s.webLink && <Link key={`open-${s.id}`} href={s.webLink}>{s.isAsleep ? '読む' : '開く'}</Link>}
                 {expandButton(s, body, !showHint)}
                 {todo > 0 && <Text dimColor size="footnote">☐ 次にやること {todo}</Text>}
               </Box>
