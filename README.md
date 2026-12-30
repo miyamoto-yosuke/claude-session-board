@@ -26,7 +26,7 @@ of "next tasks" beside them.
 - **Notifications** when a session needs you (Windows tray icon; `osascript` on macOS; `notify-send` on Linux).
 - **Scheduled tasks** of the Claude desktop app are listed with their last result.
 - **Open.** *Open* on a row switches the Claude desktop app to that session (the board asks the app through its own
-  `claude://` session link; checked on Windows, not yet on macOS). Sessions the app does not know, and the phone
+  `claude://` session link; checked on Windows; on macOS only the link itself so far). Sessions the app does not know, and the phone
   copy, link to the session's page on claude.ai instead, where the app has connected it to Remote Control.
 - **Search**, per-project grouping, a one-line "what is it asking" summary, and a "tidy" tab for stale tasks.
 - **Optional, off by default:** a read-only copy you can open from a phone, served by a Cloudflare Worker

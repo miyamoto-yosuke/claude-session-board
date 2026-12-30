@@ -67,6 +67,23 @@ class Processes(unittest.TestCase):
             self.assertFalse(osdep.is_python_name(name), name)
 
 
+class OpenUrl(unittest.TestCase):
+    def test_macos_は_open_に渡す(self):
+        """claude:// のリンクも http も /usr/bin/open（webbrowser だと、claude:// がふだんのブラウザーに行ってしまう）"""
+        link = "claude://claude.ai/epitaxy/local_01234567-89ab-cdef-0123-456789abcdef"
+        self.assertEqual(osdep.open_command(link, "darwin"), ["/usr/bin/open", link])
+        self.assertEqual(osdep.open_command("http://127.0.0.1:4777/", "darwin"), ["/usr/bin/open", "http://127.0.0.1:4777/"])
+
+    def test_linux_は_http_でないものだけ_xdg_open(self):
+        link = "claude://claude.ai/epitaxy/local_01234567-89ab-cdef-0123-456789abcdef"
+        self.assertEqual(osdep.open_command(link, "linux", which=lambda n: "/usr/bin/" + n), ["xdg-open", link])
+        self.assertIsNone(osdep.open_command(link, "linux", which=lambda n: None))
+        self.assertIsNone(osdep.open_command("http://127.0.0.1:4777/", "linux", which=lambda n: "/usr/bin/" + n))
+
+    def test_windows_は_標準の開き方(self):
+        self.assertIsNone(osdep.open_command("claude://claude.ai/epitaxy/local_x", "win32"))
+
+
 class Notify(unittest.TestCase):
     def test_macos_は_文を引数で渡す(self):
         cmd = osdep.notify_command('題"名', "本文 `x` $(y)", "darwin")

@@ -99,9 +99,27 @@ def ui_lang(platform=None, env=None, home=None):
 
 
 # ---- 開く・起動する ----
+def open_command(url, platform=None, which=shutil.which):
+    """URL を OS に渡して開くコマンド。None のときは、Python の標準の開き方（Windows は os.startfile、ほかは webbrowser）を使う。
+    - macOS は /usr/bin/open：claude:// のリンクは Claude のアプリへ、http はふだんのブラウザへ行く
+      （webbrowser.open は、claude:// もふだんのブラウザーに渡してしまい、アプリが切り替わらなかった。Mac で確認、2026-12-30）
+    - Linux は、http でないリンクを xdg-open に渡す（あるときだけ）"""
+    platform = platform or sys.platform
+    if platform == "darwin":
+        return ["/usr/bin/open", url]
+    if platform.startswith("linux") and not url.lower().startswith(("http://", "https://")) and which("xdg-open"):
+        return ["xdg-open", url]
+    return None
+
+
 def open_url(url):
-    """OS に渡して開く：ボードの URL は、ふだんのブラウザで。claude:// のリンクは、Claude のアプリで（そのセッションに切り替わる）。"""
+    """OS に渡して開く：ボードの URL は、ふだんのブラウザで。claude:// のリンクは、Claude のアプリで（そのセッションに切り替わる）。
+    開けたら True（コマンドで開いたときは、終了コードが 0 のときだけ）。"""
     try:
+        cmd = open_command(url)
+        if cmd:
+            return subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                  timeout=15).returncode == 0   # noqa: S603（開くのは、呼ぶ側が決めたものだけ。下も同じ）
         if WINDOWS:
             os.startfile(url)  # noqa: S606（開くのは、呼ぶ側が決めたもの：ボードの URL と、サーバーが組み立てたアプリのリンクだけ）
         else:
