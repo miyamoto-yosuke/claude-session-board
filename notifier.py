@@ -16,6 +16,7 @@ import time
 
 import db
 import notify
+from lang import T
 from placing import PARK, STALL, permission_label, permission_text, stop_label  # 判定の基準は placing.py の1か所
 
 CONFIG_PATH = os.path.join(db.STATUS_DIR, "config.json")
@@ -62,8 +63,8 @@ def label_of(kind, row):
     return {
         "permission": permission_label(row["detail"]),
         "stopped": stop_label(row["detail"]),
-        "stalled": "応答なし?",
-        "idle": "完了",
+        "stalled": T("応答なし?"),
+        "idle": T("完了"),
     }.get(kind, kind)
 
 
@@ -133,7 +134,7 @@ class Notifier:
                 if len(due) > ent["reminded"]:
                     ent["reminded"] = len(due)
                     mins = int((now - ent["since"]) // 60)
-                    messages.append((sid, f"まだ{label_of(kind, r)}です（{mins}分）: {self.title_of(r)}",
+                    messages.append((sid, T("まだ{label}です（{mins}分）: {title}", label=label_of(kind, r), mins=mins, title=self.title_of(r)),
                                      self._body(kind, r)))
             current[sid] = ent
         self.seen = current
@@ -151,17 +152,17 @@ class Notifier:
         n_attention = sum(1 for e in current.values() if e["kind"] in ATTENTION)
         n_running = sum(1 for e in current.values() if e["kind"] in ("running", "background"))
         n_idle = sum(1 for r in rows if current[r["session_id"]]["kind"] == "idle" and now - (r["updated_at"] or 0) < PARK)
-        notify.status(f"セッションボード\n要対応 {n_attention}・実行中 {n_running}・完了 {n_idle}"
-                      + (f"\n自動タスクの未実行 {n_auto}" if n_auto else ""), n_attention + n_auto > 0)
+        notify.status(T("セッションボード\n要対応 {a}・実行中 {r}・完了 {i}", a=n_attention, r=n_running, i=n_idle)
+                      + (T("\n自動タスクの未実行 {n}", n=n_auto) if n_auto else ""), n_attention + n_auto > 0)
 
     @staticmethod
     def _body(kind, r):
         if kind == "permission":
-            return permission_text(r["detail"]) or "許可を待っています。"
+            return permission_text(r["detail"]) or T("許可を待っています。")
         if kind == "stopped":
             return (r["detail"] or "")[:200]
         if kind == "stalled":
-            return "10分以上、動きがありません。止まっていないか確認してください。"
+            return T("10分以上、動きがありません。止まっていないか確認してください。")
         return ""
 
     def _due_completions(self, now, current, rows_by_id, cfg):
@@ -174,8 +175,8 @@ class Notifier:
             return []
         titles = [self.title_of(rows_by_id[sid]) for sid in done]
         if len(done) == 1:
-            return [(done[0], f"完了: {titles[0]}", "次の指示を待っています。")]
-        return [("done", f"{len(done)}件のセッションが完了しました", "、".join(titles[:5]))]
+            return [(done[0], T("完了: {title}", title=titles[0]), T("次の指示を待っています。"))]
+        return [("done", T("{n}件のセッションが完了しました", n=len(done)), T("、").join(titles[:5]))]
 
     def _auto_missed(self, con, now, cfg):
         """予定の時刻に動いていない自動タスクを、1つの予定につき1回だけ知らせる。→ (通知の list, 未実行の数)
@@ -197,8 +198,8 @@ class Notifier:
             if now - first < AUTO_GRACE or told.get(m["id"]) == m["due"]:
                 continue
             told[m["id"]] = m["due"]
-            out.append(("auto-" + m["id"], f"自動タスクが動いていません: {m['title'][:50]}",
-                        f"{m['when']} の予定で実行されていません。アプリが開いているか、ボードの「自動タスク」で確かめてください。"))
+            out.append(("auto-" + m["id"], T("自動タスクが動いていません: {title}", title=m["title"][:50]),
+                        T("{when} の予定で実行されていません。アプリが開いているか、ボードの「自動タスク」で確かめてください。", when=m["when"])))
         if out:
             db.kv_set(con, "auto_missed_notified", json.dumps(told))
         return out, len(missed)
@@ -233,10 +234,10 @@ class Notifier:
         late = [d for d in due if d[1] < today]
         if len(due) == 1:
             _, day, line = due[0]
-            head = f"日付を過ぎたタスク（{int(day[5:7])}/{int(day[8:10])}）" if late else "今日のタスク"
-            return [("tasks", f"{head}: {line[:60]}", "ボードのタスク欄（今やる）に出ています。")]
-        head = "今日のタスク" if not late else "日付を過ぎたタスク" if len(late) == len(due) else "今日のタスクと、日付を過ぎたタスク"
-        return [("tasks", f"{head} {len(due)}件", "、".join(d[2][:40] for d in due[:5]))]
+            head = T("日付を過ぎたタスク（{m}/{d}）", m=int(day[5:7]), d=int(day[8:10])) if late else T("今日のタスク")
+            return [("tasks", f"{head}: {line[:60]}", T("ボードのタスク欄（今やる）に出ています。"))]
+        head = T("今日のタスク") if not late else T("日付を過ぎたタスク") if len(late) == len(due) else T("今日のタスクと、日付を過ぎたタスク")
+        return [("tasks", T("{head} {n}件", head=head, n=len(due)), T("、").join(d[2][:40] for d in due[:5]))]
 
     def _spare_time(self, con, now):
         """使い残しそうで、⚡ の余力タスクがあるとき、1つの枠（リセットまで）につき1回だけ知らせる。"""
@@ -253,9 +254,10 @@ class Notifier:
         db.kv_set(con, "spare_notified", key)
         h = int(pace["seconds_left"] // 3600)
         m = int(pace["seconds_left"] % 3600 // 60)
-        left = f"{h}時間{m}分" if h else f"{m}分"
-        return [("spare", f"今が投げどき：余力タスク {n}件",
-                 f"{pace['label']}の上限 残り{pace['remaining']}%・リセットまで{left}。⚡ の付いたタスクを送れます。")]
+        left = T("{h}時間{m}分", h=h, m=m) if h else T("{m}分", m=m)
+        return [("spare", T("今が投げどき：余力タスク {n}件", n=n),
+                 T("{label}の上限 残り{remaining}%・リセットまで{left}。⚡ の付いたタスクを送れます。",
+                   label=pace["label"], remaining=pace["remaining"], left=left))]
 
     def _fable_back(self, con, now, cfg):
         """Fable が「使えない → 使える」に変わったとき、Fable 待ちのタスクがあれば1回だけ知らせる。
@@ -276,16 +278,17 @@ class Notifier:
         if not rows:
             return []
         lines = [next((x.strip() for x in r["text"].split("\n") if x.strip()), "")[:40] for r in rows]
-        return [("fable", f"Fable が使えます：待っているタスク {len(rows)}件", "、".join(lines[:3]))]
+        return [("fable", T("Fable が使えます：待っているタスク {n}件", n=len(rows)), T("、").join(lines[:3]))]
 
     def _send(self, messages):
         if not messages:
             return
         if len(messages) > 3:  # 一度にたくさん来たら1件にまとめる
-            titles = "、".join(m[1] for m in messages[:5])
-            messages = [("bundle", f"{len(messages)}件のセッションに動きがありました", titles)]
+            titles = T("、").join(m[1] for m in messages[:5])
+            messages = [("bundle", T("{n}件のセッションに動きがありました", n=len(messages)), titles)]
         for i, (sid, title, body) in enumerate(messages):
-            warn = "完了" not in title.split(":")[0] and sid not in ("spare", "tasks", "fable")
+            # 完了の知らせ（1件は「完了: 名前」、まとめは sid が done）と、急がない知らせは、警告の印を付けない
+            warn = T("完了") not in title.split(":")[0] and sid not in ("spare", "tasks", "fable", "done")
             # 通知は前のものを置き換えるので、続けて出すときは少し間を空ける
             threading.Timer(i * 6, notify.toast, args=(title, body, sid[:40], warn)).start()
         self.last_sid = messages[-1][0]

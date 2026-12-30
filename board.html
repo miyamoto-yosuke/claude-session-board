@@ -2,7 +2,8 @@
 <!-- 本物のボード（http://127.0.0.1:4777/）は、コミット済みのこのファイルと部品（board.css・js/*.js）を出す。編集の途中は、試し用のボード
      （python dev_board.py → http://127.0.0.1:4778/）で見る。コミットの前に check.py が文法とテストを確かめる。README の「直すとき」を参照。
      スクリプトは下の順に読み込まれ、どれも同じ名前の置き場に入る（ファイルを分けただけで、中身は1つのスクリプトと同じ）。
-     新しい部品は git add を忘れない（本物のボードは、コミット済みのものしか出さない） -->
+     新しい部品は git add を忘れない（本物のボードは、コミット済みのものしか出さない）。
+     画面の言葉は、サーバーが下の lang を書き替えて決める（ja か en。lang.py）。文は日本語で書き、英語は js/en.js に足す（js/lang.js） -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
@@ -71,6 +72,8 @@
 </main>
 <div class="toast" id="toast"></div>
 <div class="undo" id="undo"><span></span><button class="link" data-act="undodel">元に戻す</button></div>
+<script src="js/en.js"></script>
+<script src="js/lang.js"></script>
 <script src="js/base.js"></script>
 <script src="js/rows.js"></script>
 <script src="js/tidy.js"></script>
@@ -85,11 +88,11 @@ document.getElementById("open-ext").addEventListener("click", async (ev) => {
   const b = ev.currentTarget;
   try {
     const r = await fetch("/api/open-external", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
-    b.textContent = r.ok ? "開きました" : "開けませんでした";
+    b.textContent = r.ok ? tr("開きました") : tr("開けませんでした");
   } catch (e) {
-    b.textContent = "開けませんでした";
+    b.textContent = tr("開けませんでした");
   }
-  setTimeout(() => { b.textContent = "外部ブラウザで開く"; }, 3000);
+  setTimeout(() => { b.textContent = tr("外部ブラウザで開く"); }, 3000);
 });
 </script>
 </body>

@@ -54,6 +54,50 @@ def app_files(name, roots=None):
     return out
 
 
+def app_started(roots=None):
+    """アプリが起動した時刻（データのフォルダの lockfile の更新日時。いちばん新しいもの）。分からなければ None。
+    アプリを閉じると、セッションを動かしている処理も全部止まる。これより前から音沙汰のないセッションは、動いていない。"""
+    best = None
+    for root in (app_data_roots() if roots is None else roots):
+        for p in glob.glob(os.path.join(root, "lockfile")):
+            try:
+                m = os.path.getmtime(p)
+            except OSError:
+                continue
+            best = m if best is None else max(best, m)
+    return best
+
+
+# ---- OS の表示の言葉 ----
+def ui_lang(platform=None, env=None, home=None):
+    """OS の表示の言葉（"ja-JP"・"en-US" など）。分からなければ ""。lang.py が、ボードの言葉を決めるのに使う。
+      Windows : 利用者の表示言語（GetUserDefaultUILanguage）
+      macOS   : 「言語と地域」の優先する言語の先頭（~/Library/Preferences/.GlobalPreferences.plist の AppleLanguages）。
+                アプリから起動したプログラムには LANG が渡らないことがあるので、環境変数より先に見る
+      Linux   : LC_ALL → LC_MESSAGES → LANG"""
+    platform = platform or ("win32" if WINDOWS else sys.platform)
+    env = os.environ if env is None else env
+    try:
+        if platform == "win32":
+            import ctypes
+            import locale
+            return locale.windows_locale.get(ctypes.windll.kernel32.GetUserDefaultUILanguage(), "").replace("_", "-")
+        if platform == "darwin":
+            import plistlib
+            home = home or os.path.expanduser("~")
+            with open(os.path.join(home, "Library", "Preferences", ".GlobalPreferences.plist"), "rb") as f:
+                langs = plistlib.load(f).get("AppleLanguages") or []
+            if langs:
+                return str(langs[0])
+    except Exception:
+        pass
+    for k in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        v = env.get(k) or ""
+        if v and v not in ("C", "POSIX") and not v.startswith("C."):
+            return v.split(".")[0].replace("_", "-")
+    return ""
+
+
 # ---- 開く・起動する ----
 def open_url(url):
     """ふだんのブラウザで開く。"""

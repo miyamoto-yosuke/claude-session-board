@@ -15,6 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import db  # noqa: E402
 import summarize  # noqa: E402
+from lang import T  # noqa: E402
 
 BOARD_PORT = int(os.environ.get("SESSION_BOARD_PORT", 4777))
 
@@ -126,19 +127,19 @@ def prompt_of(raw):
     text = re.sub(r"<artifact-content-authored-by-others\s*/>", " ", text)
     m = re.match(r'\s*<scheduled-task\b[^>]*\bname="([^"]*)"', text)
     if m:
-        return "自動タスク", " ".join(m.group(1).split())[:120]
+        return T("自動タスク"), " ".join(m.group(1).split())[:120]
     auto = None
     for tag, name in _AUTO:
         text, n = re.subn(rf"<{tag}\b[^>]*>.*?</{tag}>", " ", text, flags=re.S)
         if not n and text.lstrip().startswith(f"<{tag}"):
             text, n = "", 1  # 閉じが無い（途中で切れている）
-        auto = auto or (name if n else None)
+        auto = auto or (T(name) if n else None)
     relayed = "<cross-session-message" in text
     text = re.sub(r"</?(cross-session-message|pasted_content)\b[^>]*>", " ", text)
     prompt = " ".join(text.split())[:120]
     if not prompt:
-        return f"続き（{auto or 'アプリからの知らせ'}）", ""
-    return ("指示（ほかのセッションから）" if relayed else "指示"), prompt
+        return T("続き（{what}）", what=auto or T("アプリからの知らせ")), ""
+    return (T("指示（ほかのセッションから）") if relayed else T("指示")), prompt
 
 
 def ensure_server():
@@ -199,7 +200,7 @@ def record(data, now=None):
         bg = None
         if ev == "SessionStart":
             source = data.get("source") or ""
-            detail = f"開始（{source}）" if source else "開始"
+            detail = T("開始（{source}）", source=source) if source else T("開始")
             if source != "compact":  # 自動要約での再開は状態を変えない
                 update(state="idle", detail=detail, ended_at=None)
                 con.execute("DELETE FROM hidden_sessions WHERE session_id = ?", (sid,))
@@ -236,7 +237,7 @@ def record(data, now=None):
                 if stale and prev_state == "idle":
                     # 応答の完了（Stop）のほうが先に書かれた：裏の作業が残っているので「裏で作業中」に直す
                     update(state="background",
-                           detail="裏で作業中（1件）: " + tool_summary(data.get("tool_name") or "", data.get("tool_input")))
+                           detail=T("裏で作業中（{n}件）: {first}", n=1, first=tool_summary(data.get("tool_name") or "", data.get("tool_input"))))
         elif ev == "Notification":
             detail = str(data.get("message") or "")
             ntype = str(data.get("notification_type") or "")
@@ -245,21 +246,21 @@ def record(data, now=None):
                 detail = placing.permission_text(detail)
                 update(state="permission", detail=detail)
         elif ev == "Stop":
-            detail = "応答完了"
+            detail = T("応答完了")
             con.execute("DELETE FROM acks WHERE session_id = ?", (sid,))  # 新しい応答は、まだ確認していない
             pending = db.bg_pending(con, sid, data.get("transcript_path"), now)
             full = last_text(data.get("transcript_path"))
             hint = summarize.clip(full, 2000)
             if pending:
                 # 応答は終わったが、裏の作業がまだ動いている（終わると Claude が続きを報告する）
-                detail = f"裏で作業中（{len(pending)}件）: {pending[0]}"
+                detail = T("裏で作業中（{n}件）: {first}", n=len(pending), first=pending[0])
                 update(state="background", detail=detail, hint=hint)
             else:
                 update(state="idle", detail=detail, hint=hint)
             queue_summary(con, sid, full, now)
         elif ev == "SessionEnd":
             reason = data.get("reason") or ""
-            detail = f"終了（{reason}）" if reason else "終了"
+            detail = T("終了（{reason}）", reason=reason) if reason else T("終了")
             update(state="ended", detail=detail, ended_at=now)
             con.execute("UPDATE bg_tasks SET done_at = ? WHERE session_id = ? AND done_at IS NULL", (now, sid))
 

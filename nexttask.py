@@ -15,6 +15,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import db  # noqa: E402
+from lang import T  # noqa: E402
 
 sys.stdout.reconfigure(encoding="utf-8")
 
@@ -38,10 +39,10 @@ def current_session(con):
 
 def label(con, sid):
     if not sid:
-        return "タスク欄（セッションなし）"
+        return T("タスク欄（セッションなし）")
     r = con.execute("SELECT cwd, first_prompt FROM sessions WHERE session_id = ?", (sid,)).fetchone()
     name = (r and (r["first_prompt"] or os.path.basename(r["cwd"] or ""))) or sid[:8]
-    return f"セッション「{name[:40]}」"
+    return T("セッション「{name}」", name=name[:40])
 
 
 def main():
@@ -51,11 +52,11 @@ def main():
     a.add_argument("text")
     g = a.add_mutually_exclusive_group()
     g.add_argument("--session")
-    g.add_argument("--inbox", action="store_true", help="セッションに付けない")
-    a.add_argument("--later", action="store_true", help="「あとで」（バックログ）に入れる")
-    a.add_argument("--fable", action="store_true", help="「Fable 待ち」に入れる（Fable が使えるようになったら取り掛かる）")
+    g.add_argument("--inbox", action="store_true", help=T("セッションに付けない"))
+    a.add_argument("--later", action="store_true", help=T("「あとで」（バックログ）に入れる"))
+    a.add_argument("--fable", action="store_true", help=T("「Fable 待ち」に入れる（Fable が使えるようになったら取り掛かる）"))
     ls = sub.add_parser("list")
-    ls.add_argument("--all", action="store_true", help="完了したものも表示")
+    ls.add_argument("--all", action="store_true", help=T("完了したものも表示"))
     d = sub.add_parser("done")
     d.add_argument("id", type=int)
     args = ap.parse_args()
@@ -68,20 +69,20 @@ def main():
             (sid, args.text.strip(), time.time(), 1 if args.later else 0, db.top_position(con), "fable" if args.fable else None)
         )
         db.bump(con)
-        where = label(con, sid) + ("の「Fable 待ち」" if args.fable else "の「あとで」" if args.later else "")
-        print(f"#{cur.lastrowid} を{where}に追加しました: {args.text.strip()}")
+        where = label(con, sid) + (T("の「Fable 待ち」") if args.fable else T("の「あとで」") if args.later else "")
+        print(T("#{id} を{where}に追加しました: {text}", id=cur.lastrowid, where=where, text=args.text.strip()))
     elif args.cmd == "list":
         where = "" if args.all else "WHERE done = 0"
         rows = con.execute(f"SELECT * FROM tasks {where} ORDER BY session_id, id").fetchall()
         if not rows:
-            print("ネクストタスクはありません。")
+            print(T("ネクストタスクはありません。"))
         for r in rows:
             mark = "x" if r["done"] else " "
-            print(f"[{mark}] #{r['id']} {'[Fable 待ち] ' if r['model'] == 'fable' else ''}{r['text']}  （{label(con, r['session_id'])}）")
+            print(f"[{mark}] #{r['id']} {T('[Fable 待ち] ') if r['model'] == 'fable' else ''}{r['text']}  " + T("（{where}）", where=label(con, r["session_id"])))
     elif args.cmd == "done":
         n = con.execute("UPDATE tasks SET done = 1, done_at = ? WHERE id = ?", (time.time(), args.id)).rowcount
         db.bump(con)
-        print(f"#{args.id} を完了にしました。" if n else f"#{args.id} は見つかりません。")
+        print(T("#{id} を完了にしました。", id=args.id) if n else T("#{id} は見つかりません。", id=args.id))
 
 
 if __name__ == "__main__":

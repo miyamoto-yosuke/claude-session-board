@@ -10,6 +10,7 @@
 .star, .tstar, .bolt, input[type="checkbox"] { pointer-events: none; }
 .snap-open { flex: none; display: inline-flex; align-items: center; min-height: 26px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px;
   background: var(--panel); color: var(--running); font-size: 12px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.snap-open.asleep { color: var(--muted); font-weight: 400; }   /* PC で止まっているセッション：開いても読むだけ */
 .snap-open:hover { border-color: var(--running); }
 .snap-open:focus-visible { outline: 2px solid var(--running); outline-offset: 1px; }
 /* コネクターから読むページの知らせ（読んでいる・届かない・許可が要る） */

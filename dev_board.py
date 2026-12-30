@@ -44,7 +44,8 @@ def main():
     sys.path.insert(0, HERE)
     import server
 
-    print(f"試し用のボード: http://127.0.0.1:{PORT}/ （データは board.db の写し。止めるときは Ctrl+C）", flush=True)
+    from lang import T
+    print(T("試し用のボード: {url} （データは board.db の写し。止めるときは Ctrl+C）", url=f"http://127.0.0.1:{PORT}/"), flush=True)
     try:
         server.main()
     except KeyboardInterrupt:

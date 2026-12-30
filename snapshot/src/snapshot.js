@@ -33,7 +33,7 @@
         const type = r.headers.get("Content-Type") || "";
         if (r.status === 401 || r.status === 403 || (r.ok && !first && !type.includes("json"))) {  // ログインが切れた（ログインの画面が返る）
           clearInterval(this.timer);
-          return this.fail("ログインが切れました。ページを開き直してください。");
+          return this.fail(tr("ログインが切れました。ページを開き直してください。"));
         }
         if (!r.ok) throw new Error("state.json " + r.status);
         const text = await r.text();
@@ -49,7 +49,7 @@
           document.addEventListener("visibilitychange", () => { if (!document.hidden) this.load(false); });  // スマホは、裏にいる間は止まる
         }
       } catch (e) {
-        if (first) this.fail("写しのデータを読めませんでした。ページを開き直してください。");  // 途中の失敗は、次の回でやり直す
+        if (first) this.fail(tr("写しのデータを読めませんでした。ページを開き直してください。"));  // 途中の失敗は、次の回でやり直す
       } finally {
         this.busy = false;
       }

@@ -1,6 +1,6 @@
 // 写し：読むだけにする。変える操作は止めて、ひとこと出す（ボードのスクリプトの後に読み込む）
 // ボードに data-act を足したら、下のどちらかに入れる（tests/test_snapshot.py が、入れ忘れを止める）
-const RO_MSG = "この写しでは変更できません";
+const RO_MSG = tr("この写しでは変更できません");
 const WRITE_ACTS = new Set(["ack", "ackmany", "unack", "hide", "star", "toggle", "tdone", "tundo", "tstar", "tspare", "tmodel", "tlater",
   "tedit", "del", "tsend", "tsendyes", "tsendno", "tidy", "tidyday", "tidyended", "tidyall", "tidyundo", "undodel", "addopen", "tsecadd"]);
 const READ_ACTS = new Set(["rowopen", "rowclose", "autoopen", "autoclose", "hint", "view", "pastview", "case", "caseclear", "goto", "jump", "autojump",
@@ -33,13 +33,18 @@ const RO_LINK = /^https:\/\/claude\.ai\/code\/session_[A-Za-z0-9]+$/;
 function roLinks() {
   if (!state) return;
   const by = new Map(state.sessions.filter((s) => RO_LINK.test(s.web_link || "")).map((s) => [s.session_id, s.web_link]));
+  const phoneBy = new Map(state.sessions.map((s) => [s.session_id, s.phone === "sleep" || s.phone === "off"]));
   for (const el of document.querySelectorAll("[data-sess]")) {
     const url = by.get(el.dataset.sess), row = el.classList.contains("row");
     const box = el.querySelector(row ? ".rbtns" : ".actions");
     if (!url || !box || box.querySelector(".snap-open")) continue;
     const a = document.createElement("a");
     a.className = "snap-open"; a.href = url; a.target = "_blank"; a.rel = "noopener";
-    a.textContent = "開く"; a.title = "このセッションを claude.ai（Remote Control）で開く";
+    // PC で止まっている・Remote Control が入っていないセッションは、開いても読むだけになる（入力欄が出ない）
+    const asleep = phoneBy.get(el.dataset.sess);
+    a.textContent = asleep ? tr("読む") : tr("開く");
+    a.title = asleep ? tr("claude.ai で読めます（PC で止まっているので、指示は送れません）") : tr("このセッションを claude.ai（Remote Control）で開く");
+    if (asleep) a.classList.add("asleep");
     if (row) box.append(a); else box.prepend(a);
   }
 }
@@ -58,11 +63,11 @@ const roSched = (st, nowMs = Date.now()) => {
   const quiet = q0 != null && h >= q0 && h <= q1;
   const waking = q0 != null && h === (q1 + 1) % 24 && local.getUTCMinutes() < 30;  // 休み明けの最初の回を待っている
   const stale = !quiet && !waking && age > every + Math.max(20, every * 0.75);
-  const span = (m) => (m >= 120 ? `${Math.floor(m / 60)} 時間` : `${m} 分`);
-  el.textContent = quiet ? ` 夜中の ${q0}〜${q1} 時は、更新を休んでいます（次は ${(q1 + 1) % 24} 時すぎ）。`
-    : stale ? ` 最後の更新から ${span(age)}たっています。${live ? "PC かボードが止まっているかもしれません。" : "PC かアプリが止まっているかもしれません。"}`
-    : live ? " PC のボードが変わると、数分でここに届きます。"
-    : ` ${every === 60 ? "1 時間" : every + " 分"}ごとに更新します${q0 != null ? `（夜中の ${q0}〜${q1} 時は休み）` : ""}。`;
+  const span = (m) => (m >= 120 ? tr`${Math.floor(m / 60)} 時間` : tr`${m} 分`);
+  el.textContent = quiet ? tr` 夜中の ${q0}〜${q1} 時は、更新を休んでいます（次は ${(q1 + 1) % 24} 時すぎ）。`
+    : stale ? tr` 最後の更新から ${span(age)}たっています。${live ? tr("PC かボードが止まっているかもしれません。") : tr("PC かアプリが止まっているかもしれません。")}`
+    : live ? tr(" PC のボードが変わると、数分でここに届きます。")
+    : tr` ${every === 60 ? tr("1 時間") : tr`${every} 分`}ごとに更新します${q0 != null ? tr`（夜中の ${q0}〜${q1} 時は休み）` : ""}。`;
   el.classList.toggle("stale", stale);
   el.classList.toggle("quiet", quiet);
 };
@@ -70,9 +75,9 @@ let roState = null;
 window.snapshotReady = (st) => {  // 新しい状態が届くたびに呼ばれる（Cloudflare に置いた形では、何度も）
   roState = st;
   const d = new Date((st.now + (st.tz_offset || 0)) * 1000);
-  const at = `${d.getUTCMonth() + 1}月${d.getUTCDate()}日 ${d.getUTCHours()}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+  const at = tr`${d.getUTCMonth() + 1}月${d.getUTCDate()}日 ${d.getUTCHours()}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
   $("conn").className = "conn";
-  $("conn").textContent = "写し";
+  $("conn").textContent = tr("写し");
   $("snap-at").textContent = at;
   if (!$("snap-sched")) {
     for (const id of ["snap-extra", "snap-sched"]) {
@@ -82,8 +87,8 @@ window.snapshotReady = (st) => {  // 新しい状態が届くたびに呼ばれ�
     }
     setInterval(() => roSched(roState), 60000);  // 開いたままでも、休みや古さが分かるように
   }
-  $("snap-extra").textContent = (st.snapshot_no_hints ? " 応答の文は載せていません。" : "")
-    + (st.snapshot_masked ? ` 内容に配慮して、${st.snapshot_masked} 件のセッションは、文を伏せています。` : "");
+  $("snap-extra").textContent = (st.snapshot_no_hints ? tr(" 応答の文は載せていません。") : "")
+    + (st.snapshot_masked ? tr` 内容に配慮して、${st.snapshot_masked} 件のセッションは、文を伏せています。` : "");
   roSched(st);
   roLinks();
 };

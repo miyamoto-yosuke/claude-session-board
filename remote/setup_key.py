@@ -14,6 +14,8 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+from lang import T  # noqa: E402
 CONFIG = os.path.join(os.path.expanduser("~"), ".claude", "status", "board_remote.json")
 
 
@@ -24,7 +26,7 @@ def main():
     key = secrets.token_urlsafe(48)
     done = subprocess.run("npx wrangler secret put PUSH_KEY", input=key, text=True, shell=True, cwd=os.path.join(HERE, "worker"))
     if done.returncode != 0:
-        print("Worker に登録できませんでした。PC の設定は書いていません。")
+        print(T("Worker に登録できませんでした。PC の設定は書いていません。"))
         return 1
     os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
     with open(CONFIG, "w", encoding="utf-8", newline="\n") as f:
@@ -34,8 +36,8 @@ def main():
         os.chmod(CONFIG, 0o600)   # 鍵が入るので、自分だけが読めるようにする（macOS・Linux。Windows では効かない）
     except OSError:
         pass
-    print("登録しました。PC の設定:", CONFIG)
-    print("ボードを再起動すると、送り始めます（python restart.py）。")
+    print(T("登録しました。PC の設定:"), CONFIG)
+    print(T("ボードを再起動すると、送り始めます（python restart.py）。"))
     return 0
 
 

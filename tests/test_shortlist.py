@@ -60,6 +60,14 @@ class Pick(unittest.TestCase):
         self.assertIsNone(shortlist.web_url({"bridgeSessionIds": ["../evil", 5]}))
         self.assertIsNone(shortlist.web_url({}))
 
+    def test_remote_on(self):
+        self.assertIsNone(shortlist.remote_on({}))                                   # 項目を書いていないファイル
+        self.assertTrue(shortlist.remote_on({"remoteControlAutoEligible": True}))    # 新しいセッションに自動で入る
+        self.assertFalse(shortlist.remote_on({"remoteControlAutoEligible": False}))
+        self.assertTrue(shortlist.remote_on({"remoteControlAutoEligible": False, "remoteControlUserEnabled": True}))   # 自分で入れた
+        self.assertFalse(shortlist.remote_on({"remoteControlAutoEligible": True, "remoteControlUserEnabled": False}))  # 自分で切った
+        self.assertTrue(shortlist.remote_on({"remoteControlUserEnabled": True}))
+
     def test_small_things(self):
         self.assertEqual([shortlist.ago(x) for x in (0, 59, 61 * 60, 25 * H, 3 * 86400)], ["1分前", "1分前", "1時間前", "1日前", "3日前"])
         self.assertEqual(shortlist.one_line("\n  ## 見出し   です\n次"), "## 見出し です")

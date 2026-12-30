@@ -41,7 +41,7 @@ function render() {
   const byStars = (a, b) => (b.s.stars || 0) - (a.s.stars || 0);
   const stopped = groups.attention.filter(pass).sort((a, b) => byStars(a, b) || a.s.updated_at - b.s.updated_at);
   const moving = groups.running.filter(pass).sort((a, b) => byStars(a, b) || (a.s.prompt_at || a.s.updated_at) - (b.s.prompt_at || b.s.updated_at));
-  patchList($("g-claude"), [...(paneMQ.matches ? rows : cards)(stopped), ...rows(moving)], `<div class="empty">動いているものはありません。</div>`);
+  patchList($("g-claude"), [...(paneMQ.matches ? rows : cards)(stopped), ...rows(moving)], `<div class="empty">${tr`動いているものはありません。`}</div>`);
   $("n-claude").textContent = (stopped.length + moving.length) || "";
   const allPast = [...groups.idle, ...groups.acked, ...groups.leftover, ...groups.parked, ...groups.ended]
     .filter(pass).sort((a, b) => lastAt(b.s) - lastAt(a.s));
@@ -53,14 +53,14 @@ function render() {
   const foldAt = midnight.getTime() / 1000 - 2 * 86400;  // 今日・昨日・おとといは出す。それより前は「3日より前」にたたむ
   bulk = {};
   const open = (list) => list.filter((g) => !g.s.acked).map((g) => g.s.session_id);
-  const bulkBtn = (k, sids, text) => { bulk[k] = sids; return sids.length >= 2 ? `<button class="link bulk" data-act="ackmany" data-k="${esc(k)}" title="未済の ${sids.length} 件を「済み」にします（8秒間、元に戻せます）">${text}</button>` : ""; };
+  const bulkBtn = (k, sids, text) => { bulk[k] = sids; return sids.length >= 2 ? `<button class="link bulk" data-act="ackmany" data-k="${esc(k)}" title="${tr`未済の ${sids.length} 件を「済み」にします（8秒間、元に戻せます）`}">${text}</button>` : ""; };
   const byDay = (list) => {
     const out = []; let day = "";
     const perDay = {};
     for (const g of list) { const d = dayName(lastAt(g.s), now); (perDay[d] ||= []).push(g); }
     for (const g of list) {
       const d = dayName(lastAt(g.s), now);
-      if (d !== day) { day = d; out.push({ key: "day-" + d, html: `<div class="dayhead">${d}<span>${perDay[d].length}</span>${bulkBtn("day-" + d, open(perDay[d]), "この日をまとめて済み")}</div>` }); }
+      if (d !== day) { day = d; out.push({ key: "day-" + d, html: `<div class="dayhead">${d}<span>${perDay[d].length}</span>${bulkBtn("day-" + d, open(perDay[d]), tr("この日をまとめて済み"))}</div>` }); }
       out.push(...rows([g]));
     }
     return out;
@@ -73,55 +73,55 @@ function render() {
   $("recent-lane").hidden = !fresh.length;
   freshEdge = fresh.length ? Math.min(...fresh.map((g) => lastAt(g.s))) : Infinity;
   const recent = past.filter((g) => lastAt(g.s) >= foldAt && lastAt(g.s) < hourAgo), older = past.filter((g) => lastAt(g.s) < foldAt);
-  const hiddenNote = nHidden ? [{ key: "acked-note", html: `<div class="ackednote">済みにした ${nHidden} 件は出していません。<button class="link" data-act="pastview" data-v="">すべて表示</button></div>` }] : [];
-  const emptyPast = query.length ? `検索に合う応答は、ここにはありません${older.length ? "（3日より前に " + older.length + " 件）" : ""}。`
-    : pastView === "open" && allPast.length ? `未済の応答は、この3日間にはありません${older.length ? "（3日より前に " + older.length + " 件）" : ""}。`
-    : fresh.length ? "1時間より前の応答は、この3日間にはありません。" : "応答はまだありません。";
+  const hiddenNote = nHidden ? [{ key: "acked-note", html: `<div class="ackednote">${tr`済みにした ${nHidden} 件は出していません。`}<button class="link" data-act="pastview" data-v="">${tr`すべて表示`}</button></div>` }] : [];
+  const emptyPast = query.length ? tr`検索に合う応答は、ここにはありません${older.length ? tr`（3日より前に ${older.length} 件）` : ""}。`
+    : pastView === "open" && allPast.length ? tr`未済の応答は、この3日間にはありません${older.length ? tr`（3日より前に ${older.length} 件）` : ""}。`
+    : fresh.length ? tr("1時間より前の応答は、この3日間にはありません。") : tr("応答はまだありません。");
   patchList($("g-time"), [...byDay(recent), ...(recent.length ? hiddenNote : [])], `<div class="empty">${emptyPast}</div>${recent.length ? "" : hiddenNote.map((x) => x.html).join("")}`);
   const olderOpen = open(older);
-  patchList($("g-older"), [...(olderOpen.length >= 2 ? [{ key: "older-bulk", html: `<div class="bulkbar">${bulkBtn("older", olderOpen, `3日より前の未済 ${olderOpen.length} 件をまとめて済み`)}</div>` }] : []), ...byDay(older)], "");
+  patchList($("g-older"), [...(olderOpen.length >= 2 ? [{ key: "older-bulk", html: `<div class="bulkbar">${bulkBtn("older", olderOpen, tr`3日より前の未済 ${olderOpen.length} 件をまとめて済み`)}</div>` }] : []), ...byDay(older)], "");
   $("n-time").textContent = recent.length || "";
   const nOpen = older.filter((g) => !g.s.acked).length;
-  $("n-older").textContent = older.length ? `${older.length}${nOpen && pastView !== "open" ? `・未済 ${nOpen}` : ""}` : "";
+  $("n-older").textContent = older.length ? `${older.length}${nOpen && pastView !== "open" ? tr`・未済 ${nOpen}` : ""}` : "";
   $("older-wrap").style.display = older.length ? "" : "none";
-  $("star-seg").stableHTML = [["open", "未済だけ", "「済み」を押していないもの（ふだんの表示）"], ["", "すべて", "済みにしたものも出す"], ["star", "★ だけ", "星を付けたもの"]].map(([v, t, tip]) =>
+  $("star-seg").stableHTML = [["open", tr("未済だけ"), tr("「済み」を押していないもの（ふだんの表示）")], ["", tr("すべて"), tr("済みにしたものも出す")], ["star", tr("★ だけ"), tr("星を付けたもの")]].map(([v, t, tip]) =>
     `<button class="${pastView === v ? "on" : ""}" data-act="pastview" data-v="${v}" title="${tip}">${t}</button>`).join("");
   // 自動タスク：動かしているもの（要確認 → 返事が必要 → 実行中 → 完了 → 待機中。サーバーが並べる）と、止めてある・終わったもの
   const autos = state.autotasks || [];  // 自動タスクのタブは、案件で絞っていても全部出す
   const isLive = (a) => a.status !== "paused" && a.status !== "finished";
   const autoItems = (list) => list.map((a) => ({ key: "a-" + a.id, html: (openAuto.has(a.id) && !paneMQ.matches ? autoCardHtml : autoRowHtml)(a, now) }));
   const live = autos.filter(isLive), ended = autos.filter((a) => !isLive(a));
-  patchList($("g-auto"), autoItems(live), `<div class="empty">動かしている自動タスクはありません。</div>`);
+  patchList($("g-auto"), autoItems(live), `<div class="empty">${tr`動かしている自動タスクはありません。`}</div>`);
   patchList($("g-autoend"), autoItems(ended), "");
   $("n-auto").textContent = live.length || "";
   $("auto-sum").textContent = Object.keys(AUTO_WORD).map((k) => [AUTO_WORD[k], live.filter((a) => a.status === k).length])
-    .filter((x) => x[1]).map((x) => `${x[0]} ${x[1]}`).join("・");
+    .filter((x) => x[1]).map((x) => `${x[0]} ${x[1]}`).join(tr("・"));
   $("n-autoend").textContent = ended.length ? ` ${ended.length}` : "";
   $("autoend-wrap").style.display = ended.length ? "" : "none";
   const nAuto = autos.filter((a) => a.status === "attention").length;
   const tabBtn = (v, html) => `<button class="${boardView === v ? "on" : ""}" data-act="view" data-v="${v}">${html}</button>`;
   const toTidy = tidyOpen(), nDue = toTidy.filter((t) => ["over", "soon"].includes(t.triage.reasons[0].kind)).length;
-  $("view-tabs").stableHTML = tabBtn("sessions", "セッション")
-    + tabBtn("tidy", `整理<span class="n">${toTidy.length}</span>${nDue ? `<span class="alert">期限 ${nDue}</span>` : ""}`)
-    + tabBtn("auto", `自動タスク<span class="n">${live.length}</span>${nAuto ? `<span class="alert">要確認 ${nAuto}</span>` : ""}`);
+  $("view-tabs").stableHTML = tabBtn("sessions", tr("セッション"))
+    + tabBtn("tidy", `${tr`整理`}<span class="n">${toTidy.length}</span>${nDue ? `<span class="alert">${tr`期限 ${nDue}`}</span>` : ""}`)
+    + tabBtn("auto", `${tr`自動タスク`}<span class="n">${live.length}</span>${nAuto ? `<span class="alert">${tr`要確認 ${nAuto}`}</span>` : ""}`);
   // 案件の選択欄：動いている案件 → セッションの多い順
   const short = (k) => (k.length > 26 ? k.slice(0, 25) + "…" : k);
   const sel = $("case-sel");
-  sel.stableHTML = `<option value="">案件：すべて（${cases.size}）</option>` + [...cases]
+  sel.stableHTML = `<option value="">${tr`案件：すべて（${cases.size}）`}</option>` + [...cases]
     .sort((a, b) => (b[1].run > 0) - (a[1].run > 0) || b[1].n - a[1].n || a[0].localeCompare(b[0], "ja"))
-    .map(([k, e]) => `<option value="${esc(k)}">${esc(short(k))}（${e.run ? `実行中 ${e.run}・` : ""}全 ${e.n}）</option>`).join("");
+    .map(([k, e]) => `<option value="${esc(k)}">${tr`${esc(short(k))}（${e.run ? tr`実行中 ${e.run}・` : ""}全 ${e.n}）`}</option>`).join("");
   if (sel.value !== (caseFilter || "")) sel.value = caseFilter || "";
   sel.classList.toggle("on", !!caseFilter);
   $("casebar").hidden = !caseFilter;
   $("casebar").stableHTML = caseFilter
-    ? `<span>案件「<span class="cname">${esc(caseFilter)}</span>」のセッションだけを表示しています（${cases.get(caseFilter).n} 件）</span><button data-act="caseclear">すべて表示に戻す</button>${bulkBtn("case", open(allPast), "この案件をまとめて済み")}`
+    ? `<span>${tr`案件「`}<span class="cname">${esc(caseFilter)}</span>${tr`」のセッションだけを表示しています（${cases.get(caseFilter).n} 件）`}</span><button data-act="caseclear">${tr`すべて表示に戻す`}</button>${bulkBtn("case", open(allPast), tr("この案件をまとめて済み"))}`
     : "";
   renderTidy();
   renderTidyCard();
   renderTasks(now);
   renderDetail(now, tasksBy);
   markCursor();
-  $("q-n").textContent = query.length ? `セッション ${qSessN}・タスク ${qTaskN}` : "";
+  $("q-n").textContent = query.length ? tr`セッション ${qSessN}・タスク ${qTaskN}` : "";
 
   document.querySelectorAll("[data-key]").forEach((i) => {
     if (drafts[i.dataset.key]) i.value = drafts[i.dataset.key];
@@ -131,23 +131,23 @@ function render() {
 
   const nA = groups.attention.length, nR = groups.running.length;
   $("chips").stableHTML = [
-    nA && `<button class="chip k-attention" style="background:var(--cb);color:var(--c)" data-act="jump" data-v="claude" title="許可待ち・停止したものへ移動">要対応 ${nA}</button>`,
-    `<button class="chip k-running" style="background:var(--cb);color:var(--c)" data-act="jump" data-v="claude" title="動いているものの一覧へ移動">動いている ${nR}</button>`,
-    nAuto && `<button class="chip k-attention" style="background:var(--cb);color:var(--c)" data-act="autojump" title="予定の時刻に動いていない、または止まっている自動タスクがあります（押すと自動タスクのタブへ）">自動タスク 要確認 ${nAuto}</button>`,
+    nA && `<button class="chip k-attention" style="background:var(--cb);color:var(--c)" data-act="jump" data-v="claude" title="${tr`許可待ち・停止したものへ移動`}">${tr`要対応 ${nA}`}</button>`,
+    `<button class="chip k-running" style="background:var(--cb);color:var(--c)" data-act="jump" data-v="claude" title="${tr`動いているものの一覧へ移動`}">${tr`動いている ${nR}`}</button>`,
+    nAuto && `<button class="chip k-attention" style="background:var(--cb);color:var(--c)" data-act="autojump" title="${tr`予定の時刻に動いていない、または止まっている自動タスクがあります（押すと自動タスクのタブへ）`}">${tr`自動タスク 要確認 ${nAuto}`}</button>`,
     (() => {
       const n = state.tasks.filter((t) => isFable(t) && !t.done).length;
-      return n && fableReady() ? `<button class="chip chip-bolt good" data-act="tview" data-v="fable" title="Fable 待ちのタスクを見る">Fable 使えます ${n}</button>` : "";
+      return n && fableReady() ? `<button class="chip chip-bolt good" data-act="tview" data-v="fable" title="${tr`Fable 待ちのタスクを見る`}">${tr`Fable 使えます ${n}`}</button>` : "";
     })(),
     (() => {
       const u = state.usage;
       if (!u) return "";
       const n = state.tasks.filter((t) => t.spare && !t.done && t.send_state !== "sent").length;
       return u.good_time && n
-        ? `<button class="chip chip-bolt good" data-act="tview" data-v="spare">⚡ 投げどき ${n}</button>`
-        : `<span class="chip" style="color:var(--muted)">${u.label} 残り${u.remaining}%</span>`;
+        ? `<button class="chip chip-bolt good" data-act="tview" data-v="spare">${tr`⚡ 投げどき ${n}`}</button>`
+        : `<span class="chip" style="color:var(--muted)">${tr`${u.label} 残り${u.remaining}%`}</span>`;
     })(),
   ].filter(Boolean).join("");
-  document.title = (state.demo ? "【見本】" : state.dev ? "【試し用】" : "") + (nA ? `(${nA}) ` : "") + "セッションボード";
+  document.title = (state.demo ? tr("【見本】") : state.dev ? tr("【試し用】") : "") + (nA ? `(${nA}) ` : "") + tr("セッションボード");
   document.body.classList.toggle("dev", !!state.dev);
   document.body.classList.toggle("demo", !!state.demo);
   notifyChanges(kinds);

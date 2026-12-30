@@ -10,6 +10,8 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from lang import T  # noqa: E402
 SETTINGS = os.path.join(os.path.expanduser("~"), ".claude", "settings.json")
 EVENTS = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Notification", "Stop", "SessionEnd"]
 MARK = "session-board/hook.py"
@@ -70,7 +72,7 @@ def main():
             settings = json.load(f)
         backup = SETTINGS + time.strftime(".bak-%Y%m%d-%H%M%S")
         shutil.copy2(SETTINGS, backup)
-        print("バックアップ:", backup)
+        print(T("バックアップ:"), backup)
 
     hooks = settings.setdefault("hooks", {})
     strip(hooks)
@@ -88,7 +90,7 @@ def main():
     with open(SETTINGS, "w", encoding="utf-8") as f:
         json.dump(settings, f, ensure_ascii=False, indent=2)
         f.write("\n")
-    print("フックを解除しました。" if uninstall else f"フックを登録しました（{', '.join(EVENTS)}）。")
+    print(T("フックを解除しました。") if uninstall else T("フックを登録しました（{events}）。", events=", ".join(EVENTS)))
 
 
 if __name__ == "__main__":

@@ -23,6 +23,19 @@ def web_url(d):
     return "https://claude.ai/code/" + ids[-1]
 
 
+def remote_on(d):
+    """アプリのセッションのファイルの中身 → そのセッションを動かすと Remote Control が入るか（True・False）。
+    アプリがこの項目を書いていないファイルは None（分からない）。
+    自分で入れた・切った（remoteControlUserEnabled）を先に見て、無ければ、新しいセッションに自動で入る対象か
+    （remoteControlAutoEligible）で決める。アプリの内部のデータなので、アプリの更新で変わることがある。"""
+    user, auto = d.get("remoteControlUserEnabled"), d.get("remoteControlAutoEligible")
+    if user is None and auto is None:
+        return None
+    if isinstance(user, bool):
+        return user
+    return auto is True
+
+
 def ago(sec):
     if sec < 3600:
         return f"{max(1, int(sec // 60))}分前"

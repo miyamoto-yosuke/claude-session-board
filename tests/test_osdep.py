@@ -26,6 +26,14 @@ class AppData(unittest.TestCase):
         for platform in ("win32", "darwin", "linux"):
             self.assertEqual(osdep.app_data_roots(platform, env, "/home/u"), ["/a", "/b"])
 
+    def test_app_started_は_lockfile_の更新日時(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertIsNone(osdep.app_started([d]))
+            p = os.path.join(d, "lockfile")
+            open(p, "w").close()
+            os.utime(p, (1000, 1000))
+            self.assertEqual(osdep.app_started([d, os.path.join(d, "none")]), 1000)
+
     def test_app_files_は_候補のフォルダから集め_重ねない(self):
         with tempfile.TemporaryDirectory() as d:
             for root, name in (("one", "local_a.json"), ("two", "local_b.json"), ("two", "scheduled-tasks.json")):

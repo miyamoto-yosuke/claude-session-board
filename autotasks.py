@@ -22,6 +22,7 @@ from datetime import datetime, timedelta
 
 import osdep
 import placing
+from lang import T
 
 PATTERN = "scheduled-tasks.json"   # 置き場は OS ごとに違う（osdep.app_data_roots）
 LATE = 20 * 60   # 予定の時刻からこれだけたっても実行が無ければ「未実行」（アプリは数分ずらして始めるので、すぐには決めつけない）
@@ -99,11 +100,10 @@ def cron_prev(expr, before):
     return _scan(expr, before, False)
 
 
-_YOUBI = "日月火水木金土"
 
 
 def describe(expr):
-    """cron を日本語に（よくある形だけ。それ以外は cron のまま）"""
+    """cron を言葉に（よくある形だけ。それ以外は cron のまま）"""
     c = parse_cron(expr)
     if not c:
         return str(expr or "")
@@ -112,14 +112,15 @@ def describe(expr):
         return str(expr)
     at = f"{c['h'][0]}:{c['m'][0]:02d}"
     if c["dom_any"] and c["dow_any"]:
-        return f"毎日 {at}"
+        return T("毎日 {at}", at=at)
     if c["dom_any"]:
         days = sorted(c["dow"])
         if days == [1, 2, 3, 4, 5]:
-            return f"平日 {at}"
-        return f"毎週{'・'.join(_YOUBI[d] for d in days)}曜 {at}"
+            return T("平日 {at}", at=at)
+        youbi = T("日,月,火,水,木,金,土").split(",")
+        return T("毎週{days}曜 {at}", days=T("・").join(youbi[d] for d in days), at=at)
     if c["dow_any"]:
-        return f"毎月{dom.replace('-', '〜').replace(',', '・')}日 {at}"
+        return T("毎月{dom}日 {at}", dom=dom.replace("-", T("〜")).replace(",", T("・")), at=at)
     return str(expr)
 
 
@@ -238,17 +239,17 @@ def _run_status(run, board):
     if s and s.get("kind"):
         sid = s["session_id"]
         if s["kind"] == "attention":
-            return "attention", s.get("label") or "要対応", _clip(s.get("detail")), sid
+            return "attention", s.get("label") or T("要対応"), _clip(s.get("detail")), sid
         if s["kind"] == "running":
-            return "running", s.get("label") or "実行中", _clip(s.get("detail")), sid
+            return "running", s.get("label") or T("実行中"), _clip(s.get("detail")), sid
         text = _clip(s.get("ask")) or fallback or _clip(s.get("hint"))
         if s["kind"] == "idle" and s.get("need") == "ask":
-            return "ask", s.get("label") or "返事が必要", text, sid
-        return "ok", "完了", text, sid
+            return "ask", s.get("label") or T("返事が必要"), text, sid
+        return "ok", T("完了"), text, sid
     # ボードに出ていない（古い・非表示）実行は、アプリが付けた要約から
     if run.get("category") == "blocked":
-        return "ask", "対応待ち", _clip(run.get("needs")) or fallback, None
-    return "ok", "完了", fallback, None
+        return "ask", T("対応待ち"), _clip(run.get("needs")) or fallback, None
+    return "ok", T("完了"), fallback, None
 
 
 def build(now, runs_by_task, board):
@@ -262,23 +263,23 @@ def build(now, runs_by_task, board):
         once = not t["cron"]
         latest = seen[0] if seen else None
         if not t["enabled"]:
-            status, label = ("finished", "実行済み") if once and last_at else ("paused", "停止中")
+            status, label = ("finished", T("実行済み")) if once and last_at else ("paused", T("停止中"))
             note = latest["text"] if latest else ""
         else:
             if latest and latest["status"] in ("attention", "running"):
                 status, label, note = latest["status"], latest["label"], latest["text"]
             elif _is_missed(t, last_at, prev, now):
-                status, label = "attention", "未実行"
-                note = f"{_fmt(prev, now)} の予定で動いていません（PC の休止・アプリの終了・タスクの読み込み失敗など）"
+                status, label = "attention", T("未実行")
+                note = T("{when} の予定で動いていません（PC の休止・アプリの終了・タスクの読み込み失敗など）", when=_fmt(prev, now))
             elif latest:
                 status, label, note = latest["status"], latest["label"], latest["text"]
             else:
-                status, label, note = "waiting", "待機中", "まだ一度も動いていません"
+                status, label, note = "waiting", T("待機中"), T("まだ一度も動いていません")
         active = status not in ("paused", "finished")
         out.append({
             "id": t["id"], "title": t["title"], "case": placing.case_of(t["title"], t["cwd"]), "project": placing.project_of(t["cwd"]),
             "cwd": t["cwd"], "path": t["path"], "description": _description(t["path"]), "enabled": t["enabled"], "once": once,
-            "schedule": describe(t["cron"]) if t["cron"] else "1回",
+            "schedule": describe(t["cron"]) if t["cron"] else T("1回"),
             "next_at": nxt, "last_at": last_at, "status": status, "label": label, "note": note,
             "session_id": latest["session_id"] if latest else None, "run_count": len(runs),
             "runs": seen if active else seen[:1],
@@ -291,5 +292,5 @@ def build(now, runs_by_task, board):
 def _fmt(ts, now):
     d, n = datetime.fromtimestamp(ts), datetime.fromtimestamp(now)
     days = (n.date() - d.date()).days
-    day = "今日" if days == 0 else "昨日" if days == 1 else f"{d.month}/{d.day}"
+    day = T("今日") if days == 0 else T("昨日") if days == 1 else f"{d.month}/{d.day}"
     return f"{day} {d.hour}:{d.minute:02d}"

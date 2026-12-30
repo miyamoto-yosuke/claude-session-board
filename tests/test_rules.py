@@ -81,6 +81,38 @@ class Placing(unittest.TestCase):
         self.assertTrue(c["carried"])
 
 
+class Phone(unittest.TestCase):
+    """スマホ（Remote Control）から使えるかの印"""
+
+    def test_動いていて_Remote_Control_が入るものは_on(self):
+        self.assertEqual(placing.phone({"state": "idle", "updated_at": 200}, True, 100), "on")
+        self.assertEqual(placing.phone({"state": "running", "updated_at": 200}, True), "on")
+
+    def test_止まっているものは_sleep(self):
+        self.assertEqual(placing.phone({"state": "ended", "updated_at": 200}, True, 100), "sleep")
+        self.assertEqual(placing.phone({"state": "idle", "unstarted": True}, True), "sleep")
+
+    def test_アプリの起動より前から更新のないものは_状態が何でも_sleep(self):
+        self.assertEqual(placing.phone({"state": "idle", "updated_at": 50}, True, 100), "sleep")
+        self.assertEqual(placing.phone({"state": "idle", "updated_at": 50}, True, None), "on")   # 起動の時刻が分からなければ、状態で決める
+
+    def test_Remote_Control_が入らないものは_off(self):
+        self.assertEqual(placing.phone({"state": "idle", "updated_at": 200}, False, 100), "off")
+        self.assertEqual(placing.phone({"state": "ended"}, False), "off")
+
+    def test_分からないもの_自動実行_記録のないものには出さない(self):
+        self.assertIsNone(placing.phone({"state": "idle"}, None))
+        self.assertIsNone(placing.phone({"state": "idle", "automated": True}, True))
+        self.assertIsNone(placing.phone({"state": "idle", "inferred": True}, True))
+
+    def test_カードの言葉は_画面のスクリプトと同じ(self):
+        import os
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "js", "rows.js"), encoding="utf-8") as f:
+            js = f.read()
+        for key, word in placing.PHONE_TEXT.items():
+            self.assertIn(f'{key}: [tr("{word}")', js)
+
+
 class Names(unittest.TestCase):
     def test_case_of(self):
         self.assertEqual(placing.case_of("★サンプル案件 (fork 2)_fable", None), "サンプル案件")

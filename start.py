@@ -14,6 +14,7 @@ HINT_AFTER = 5   # これだけ待っても起動しなければ、許可の表�
 sys.path.insert(0, HERE)
 import hook  # noqa: E402
 import osdep  # noqa: E402
+from lang import T  # noqa: E402
 
 
 def listening():
@@ -34,14 +35,14 @@ def main(argv):
     start, hinted = time.time(), False
     while not listening() and time.time() - start < WAIT:
         if not hinted and time.time() - start > HINT_AFTER:
-            print("起動を待っています。OS が許可を求める表示を出していたら、許可してください。", flush=True)
+            print(T("起動を待っています。OS が許可を求める表示を出していたら、許可してください。"), flush=True)
             hinted = True
         time.sleep(0.2)
     if not listening():
-        print("起動を確かめられませんでした。OS の許可の表示が出たままになっていないかを確かめて、もう一度試してください。"
-              "記録は ~/.claude/status/server.log にあります。")
+        print(T("起動を確かめられませんでした。OS の許可の表示が出たままになっていないかを確かめて、もう一度試してください。"
+                "記録は ~/.claude/status/server.log にあります。"))
         return 1
-    print(f"セッションボード: {url}")
+    print(T("セッションボード: {url}", url=url))
     if "--no-open" not in argv:
         osdep.open_url(url)
     return 0

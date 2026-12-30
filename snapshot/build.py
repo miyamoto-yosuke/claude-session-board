@@ -29,6 +29,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 sys.path.insert(0, REPO)
 import osdep  # noqa: E402
+import lang  # noqa: E402
+from lang import T  # noqa: E402
 BOARD = "http://127.0.0.1:" + os.environ.get("SESSION_BOARD_PORT", "4777")
 # 更新の予定（アプリの予定 session-board-snapshot と合わせる。予定の時刻を変えたら、ここも直す）。ページの帯に「次はいつか」を出すのに使う
 EVERY_MIN = 60   # 間隔（分）
@@ -37,15 +39,15 @@ QUIET = (1, 5)   # 更新しない時間帯（この時から、この時まで�
 LIVE_POLL = 60        # ページが新しい状態を取りに行く間隔（秒）
 LIVE_HEARTBEAT = 10   # 変わっていなくても、この分数ごとに送る（ページが「PC は動いている」と分かるように）
 LOCAL_EXCLUDE = os.path.join(os.path.expanduser("~"), ".claude", "status", "snapshot_exclude.json")  # 載せないもの（手元の分。git に入れない）
-PARTS = ["board.css", "js/base.js", "js/rows.js", "js/tidy.js", "js/render.js", "js/tasks.js", "js/actions.js", "js/dnd.js", "js/live.js"]
+PARTS = ["board.css", "js/en.js", "js/lang.js", "js/base.js", "js/rows.js", "js/tidy.js", "js/render.js", "js/tasks.js", "js/actions.js", "js/dnd.js", "js/live.js"]
 OWN = {"snapshot.css": "snapshot/src/snapshot.css", "js/snapshot.js": "snapshot/src/snapshot.js", "js/readonly.js": "snapshot/src/readonly.js"}
 # コネクターから読むページ（アーティファクト用）：snapshot.js の代わりに connector.js を読み込む。状態は入れない
 CONNECTOR_SRC = "snapshot/src/connector.js"
 CONNECTOR_NAME = "Session Board"   # claude.ai に登録するコネクターの名前。connector.js の SERVER・ページの宣言と同じにする
 CONNECTOR_TOOLS = ["board_read"]   # ページが使う道具（宣言に書く）
 APP_FILES = "local_*.json"   # アプリのセッションごとのファイル。置き場は OS ごとに違う（osdep.app_data_roots）
-SEARCH = ("Claude Code のセッションの状態と、やることのタスクを一覧するセッションボードの、ある時点の写し。読むだけのページで、検索、タブの切り替え、"
-          "行の開け閉めができる。左にセッションの一覧、右にタスクの列がある、明るい色と暗い色の両方に対応した一覧画面。")
+SEARCH = T("Claude Code のセッションの状態と、やることのタスクを一覧するセッションボードの、ある時点の写し。読むだけのページで、検索、タブの切り替え、"
+           "行の開け閉めができる。左にセッションの一覧、右にタスクの列がある、明るい色と暗い色の両方に対応した一覧画面。")
 
 
 def committed(name):
@@ -88,7 +90,7 @@ def base(p):
 # 載せる項目を、先に決めておく（ここに無い項目は、ボードに足されても写しには入らない）。
 # 応答の文（hint）は、載せる（費用は小さいと分かったので、載せる）。--no-hints を付けると、載せずに断り書きにする
 TOP_KEEP = ("rev", "now", "tz_offset", "usage", "fable", "pending_summaries", "tag")
-SESSION_KEEP = ("session_id", "state", "kind", "label", "lane", "need", "ask_kind", "stars", "acked", "can_send", "stalled", "carried", "inferred",
+SESSION_KEEP = ("session_id", "state", "kind", "label", "lane", "need", "ask_kind", "stars", "acked", "can_send", "stalled", "carried", "inferred", "phone", "task_run",
                 "automated", "auto_count", "forced", "updated_at", "prompt_at", "asked_at",
                 "title", "project", "case", "topic", "ask", "asks", "prompt")
 HINT_KEEP = ("hint", "hint_more")
@@ -97,10 +99,10 @@ TASK_KEEP = ("id", "session_id", "text", "done", "created_at", "done_at", "impor
 AUTOTASK_KEEP = ("id", "title", "case", "project", "description", "enabled", "once", "schedule", "next_at", "last_at", "status", "label", "note",
                  "session_id", "run_count", "runs")
 RUN_KEEP = ("status", "label", "text", "session_id", "at")
-NO_HINT = "応答の文は載せていません（「開く」で読めます）"
-MASKED = "内容に配慮して、このセッションの文は載せていません（「開く」で読めます）"
-MASKED_SHORT = "（文は載せていません）"
-MASKED_NAME = "（名前を伏せたセッション）"
+NO_HINT = T("応答の文は載せていません（「開く」で読めます）")
+MASKED = T("内容に配慮して、このセッションの文は載せていません（「開く」で読めます）")
+MASKED_SHORT = T("（文は載せていません）")
+MASKED_NAME = T("（名前を伏せたセッション）")
 ZERO_OK = ("stars", "done", "later", "important", "dropped", "spare", "auto_count")  # 0 のとき、項目ごと省いてよいもの（画面は「無い」と同じに扱う）
 
 
@@ -272,7 +274,7 @@ def apply_exclude(state, sessions, tasks, autotasks=(), names=()):
 
 
 # 値そのものに見える形だけを伏せる。「パスワードを変えた」のような文は残す
-HIDDEN = "（伏せ字）"
+HIDDEN = T("（伏せ字）")
 SECRETS = [
     re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)", re.S),
     re.compile(r"\bsk-[A-Za-z0-9_-]{16,}"),
@@ -381,16 +383,21 @@ def page(html):
             raise ValueError("board.html の形が変わっています（1か所だけあるはず）: " + old)
         html = html.replace(old, new)
 
-    sub("<title>セッションボード</title>", f'<title>セッションボードの写し</title>\n<meta name="claude:search" content="{SEARCH}">')
+    sub("<title>セッションボード</title>", f'<title>{T("セッションボードの写し")}</title>\n<meta name="claude:search" content="{SEARCH}">')
     sub('<link rel="stylesheet" href="board.css">', '<link rel="stylesheet" href="board.css">\n<link rel="stylesheet" href="snapshot.css">')
-    sub("</header>\n", '</header>\n<div id="snap-note"><b><span id="snap-at">…</span> 時点の写し</b>です。読むだけで、ここからは変更できません。'
-        '「開く」を押すと、そのセッションを claude.ai で開きます。</div>\n')
-    sub('<script src="js/base.js"></script>', '<script src="js/snapshot.js"></script>\n<script src="js/base.js"></script>')
+    # 帯の文。時刻（snap-at）の入る場所が言葉で違うので、文ごと持つ
+    note = T('<b><span id="snap-at">…</span> 時点の写し</b>です。読むだけで、ここからは変更できません。'
+             '「開く」を押すと、そのセッションを claude.ai で開きます。')
+    sub("</header>\n", f'</header>\n<div id="snap-note">{note}</div>\n')
+    first = re.search(r'<script src="js/[a-z]+\.js"></script>', html)   # ボードの最初のスクリプトの前に、サーバーの代わり（snapshot.js）を置く
+    if not first:
+        raise ValueError("board.html が js を読み込んでいません")
+    html = html[:first.start()] + '<script src="js/snapshot.js"></script>\n' + html[first.start():]
     a = html.find("<script>\n// 「外部ブラウザで開く」")
     if a < 0:
         raise ValueError("board.html の「外部ブラウザで開く」のスクリプトが見つかりません")
     b = html.index("</script>", a) + len("</script>")
-    return html[:a] + '<script src="js/readonly.js"></script>' + html[b:]
+    return lang.page(html[:a] + '<script src="js/readonly.js"></script>' + html[b:])
 
 
 def page_files():
@@ -496,7 +503,7 @@ def main():
                 masked = prune(out, tokens, flag == "--hide-name")
                 added = add_exclude(tokens, get("/api/state"), names=flag == "--hide-name")
             except (OSError, ValueError, KeyError) as err:
-                print("伏せられませんでした:", err)
+                print(T("伏せられませんでした:"), err)
                 return 1
             print(json.dumps({"masked": masked, "excluded": added, "file": LOCAL_EXCLUDE}, ensure_ascii=False))
             return 0
@@ -504,14 +511,14 @@ def main():
         try:
             listing = write_files(out, connector_files())
         except (OSError, ValueError) as err:
-            print("ページを作れませんでした:", err)
+            print(T("ページを作れませんでした:"), err)
             return 1
         print(json.dumps({"connector": CONNECTOR_NAME, "tools": CONNECTOR_TOOLS, "files": listing}, ensure_ascii=False, indent=1))
         return 0
     try:
         listing, info = build(out, "--no-hints" not in sys.argv)
     except OSError as err:
-        print("写しを作れませんでした（ボードが動いていないか、読めないファイルがあります）:", err)
+        print(T("写しを作れませんでした（ボードが動いていないか、読めないファイルがあります）:"), err)
         return 1
     print(json.dumps({"info": info, "files": listing}, ensure_ascii=False, indent=1))
     return 0

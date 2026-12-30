@@ -15,7 +15,7 @@ function sameGroup(a, b, where) {
 function reorder(id, targetId, after, where) {
   const byId = new Map(liveTasks().map((t) => [t.id, t]));
   const me = byId.get(id), tg = byId.get(targetId);
-  if (!sameGroup(me, tg, where)) return toast("並べ替えは、星の数が同じタスクの間でできます");
+  if (!sameGroup(me, tg, where)) return toast(tr("並べ替えは、星の数が同じタスクの間でできます"));
   const rows = liveTasks().filter((t) => t.id !== id && sameGroup(me, t, where)).sort(byOrder);
   const i = rows.findIndex((t) => t.id === targetId);
   const prev = after ? rows[i] : rows[i - 1];
@@ -87,7 +87,7 @@ document.addEventListener("drop", (e) => {
     document.querySelectorAll(".drop").forEach((d) => d.classList.remove("drop"));
     const v = sec.dataset.sec;
     api("PATCH", `/api/tasks/${dragTask.id}`, v === "fable" ? { model: "fable" } : { model: null, later: v === "later" });
-    return toast(`「${SECS[v]}」に移しました`);
+    return toast(tr`「${SECS[v]}」に移しました`);
   }
   const row = rowTarget(e);
   clearMarks();

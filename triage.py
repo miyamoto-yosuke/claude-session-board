@@ -16,6 +16,8 @@ import time
 import unicodedata
 from datetime import date, timedelta
 
+from lang import T
+
 KINDS = ("over", "soon", "nodate", "ended", "dup", "stale")
 RANK = {k: i for i, k in enumerate(KINDS)}
 KEEP = 14 * 86400        # 「このまま」にしたものを、次に聞くまで
@@ -30,12 +32,12 @@ _DAY_ONLY = re.compile(r"(?<![\d/／月.,])(\d{1,2})日(?!間|以|前|後|目|�
 
 
 def md(d):
-    return f"{d.month}/{d.day}（{'月火水木金土日'[d.weekday()]}）"
+    return T("{m}/{d}（{w}）", m=d.month, d=d.day, w=T("月,火,水,木,金,土,日").split(",")[d.weekday()])
 
 
 def when(d, today):
     n = (d - today).days
-    return ("今日", "明日", "あさって")[n] if n <= 2 else f" {n} 日後"
+    return (T("今日"), T("明日"), T("あさって"))[n] if n <= 2 else T(" {n} 日後", n=n)
 
 
 def text_days(text, base):
@@ -85,28 +87,28 @@ def pick(tasks, ended, now=None):
         why, suggest = [], None
         if day and day < today:
             ahead = [x for x in text_days(t["text"], date.fromtimestamp(made)) if x >= today]  # 「12/4〜12/9：12/18の…」の 12/18
-            near = f"。文の中の {md(ahead[0])} は{when(ahead[0], today)}です" if ahead else ""
+            near = T("。文の中の {day} は{when}です", day=md(ahead[0]), when=when(ahead[0], today)) if ahead else ""
             suggest = ahead[0].isoformat() if ahead else None
-            why.append(("over", f"{md(day)}を {(today - day).days} 日過ぎています{near}"))
+            why.append(("over", T("{day}を {n} 日過ぎています{near}", day=md(day), n=(today - day).days, near=near)))
         elif day and (day - today).days <= SOON and not in_now:
-            why.append(("soon", f"{md(day)}は{when(day, today)}です"))
+            why.append(("soon", T("{day}は{when}です", day=md(day), when=when(day, today))))
         if not day:
             days = text_days(t["text"], date.fromtimestamp(made))
             if days:
                 ahead = [x for x in days if x >= today]
                 hit = ahead[0] if ahead else days[-1]
                 suggest = hit.isoformat() if ahead else None
-                why.append(("nodate", f"文の中に {md(hit)} とありますが、通知は出ません" if ahead
-                            else f"文の中の {md(hit)} を過ぎています"))
+                why.append(("nodate", T("文の中に {day} とありますが、通知は出ません", day=md(hit)) if ahead
+                            else T("文の中の {day} を過ぎています", day=md(hit))))
         end = ended.get(t["session_id"]) if t["session_id"] and not fable else None
         if end is not None and now - end >= ENDED_AFTER:
-            why.append(("ended", f"セッションが{md(date.fromtimestamp(end))}に終わっています" if end else "セッションの記録がありません"))
+            why.append(("ended", T("セッションが{day}に終わっています", day=md(date.fromtimestamp(end))) if end else T("セッションの記録がありません")))
         twins = len(same[same_key(t["text"])]) - 1
         if twins:
-            why.append(("dup", f"同じ文がほかに {twins} 件あります"))
+            why.append(("dup", T("同じ文がほかに {n} 件あります", n=twins)))
         idle = now - max(made, t["touched_at"] or 0, t["kept_at"] or 0)
         if idle >= STALE and not fable and not (day and day >= today):
-            why.append(("stale", f"{int(idle // 86400)} 日動かしていません"))
+            why.append(("stale", T("{n} 日動かしていません", n=int(idle // 86400))))
         if not why:
             continue
         if t["kept_at"] and now - t["kept_at"] < KEEP and RANK[why[0][0]] >= RANK.get(t["kept_kind"], 0):

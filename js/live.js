@@ -2,7 +2,7 @@
 // ---- 受信 ----
 function connect() {
   const es = new EventSource("/api/stream");
-  es.onopen = () => { $("conn").className = "conn ok"; $("conn").textContent = "ライブ"; };
+  es.onopen = () => { $("conn").className = "conn ok"; $("conn").textContent = tr("ライブ"); };
   es.onmessage = (e) => { state = JSON.parse(e.data); render(); };
   // 細かい変化（動いているセッションが次のツールを呼んだ）は、「今の作業」と最終更新だけが届く（server.minor_delta）
   es.addEventListener("minor", (e) => {
@@ -16,7 +16,7 @@ function connect() {
     }
     if (changed) render();
   });
-  es.onerror = () => { $("conn").className = "conn ng"; $("conn").textContent = "再接続中…"; };
+  es.onerror = () => { $("conn").className = "conn ng"; $("conn").textContent = tr("再接続中…"); };
 }
 connect();
 

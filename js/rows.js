@@ -40,7 +40,7 @@ function renderDetail(now, tasksBy) {
   if (!key && rows.length) key = rowKey((!auto && rows.find((x) => x.closest("#g-recent, #g-time"))) || rows[0]);
   const x = key && find(key);
   patchList($("detail"), x ? [{ key, html: auto ? autoCardHtml(x, now) : cardHtml(x, placed(x), tasksBy[key] || [], now) }] : [],
-    `<div class="empty">一覧の行を押すと、ここに中身が出ます。</div>`);
+    `<div class="empty">${tr`一覧の行を押すと、ここに中身が出ます。`}</div>`);
   document.querySelectorAll("#board .row").forEach((r) => {
     const on = rowKey(r) === key;
     r.classList.toggle("sel", on);
@@ -56,8 +56,8 @@ function fmtAt(t, now) {
   const d = new Date(t * 1000), n = new Date(now);
   const hm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
   const dayDiff = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
-  if (dayDiff === 0) return `今日 ${hm}`;
-  if (dayDiff === 1) return `昨日 ${hm}`;
+  if (dayDiff === 0) return tr`今日 ${hm}`;
+  if (dayDiff === 1) return tr`昨日 ${hm}`;
   return `${d.getMonth() + 1}/${d.getDate()} ${hm}`;
 }
 
@@ -65,8 +65,8 @@ function fmtAt(t, now) {
 const lastAt = (s) => s.asked_at || (s.state === "ended" && s.prompt_at) || s.updated_at || 0;
 const clock = (t) => { const d = new Date(t * 1000); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`; };
 // 行の端に出す目印（参考）。応答の中身から自動で付けたもので、置き場所や並びには使わない（当てにしすぎないため）
-const MARK = { question: "質問", request: "お願い", review: "確認", report: "報告" };
-const markOf = (s) => (s.acked ? "済み" : MARK[s.ask_kind] || "");
+const MARK = { question: tr("質問"), request: tr("お願い"), review: tr("確認"), report: tr("報告") };
+const markOf = (s) => (s.acked ? tr("済み") : MARK[s.ask_kind] || "");
 let freshEdge = Infinity;  // 「1時間以内」にいるもののうち、いちばん古い応答の時刻（1時間を過ぎたら下へ移す）
 // これまでの応答の絞り込み："open"＝未済だけ（既定）、""＝すべて、"star"＝★だけ。選んだものは覚えておく
 let pastView = "open";
@@ -78,7 +78,7 @@ let bulk = {};  // まとめて済みのボタン → 対象のセッション�
 function dayName(t, now) {
   const d = new Date(t * 1000), n = new Date(now);
   const diff = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
-  return (diff === 0 ? "今日 " : diff === 1 ? "昨日 " : "") + `${d.getMonth() + 1}/${d.getDate()}（${"日月火水木金土"[d.getDay()]}）`;
+  return (diff === 0 ? tr("今日 ") : diff === 1 ? tr("昨日 ") : "") + tr`${d.getMonth() + 1}/${d.getDate()}（${wday(d)}）`;
 }
 const inTimeline = (c) => c.kind !== "running" && c.kind !== "attention";
 
@@ -91,17 +91,17 @@ function timeText(s, c, now) {
   const at = (t) => fmtAt(t, now);
   const since = (t) => fmtDur(now - t * 1000);
   const u = inTimeline(c) ? lastAt(s) : s.updated_at;
-  if (c.kind === "running" && s.state === "background") return `${at(u)} 応答・裏で ${since(u)}`;
-  if (c.kind === "running" && s.prompt_at) return `${at(s.prompt_at)} 開始・実行 ${since(s.prompt_at)}${isQuiet(s, c, now) ? `・動きなし ${since(s.updated_at)}` : ""}`;
-  if (c.kind === "running") return `${at(u)} 更新`;
-  if (c.kind === "attention" && s.state !== "stopped") return c.stalled ? `${at(u)} から更新なし（${since(u)}）` : `${at(u)} から待機（${since(u)}）`;
-  return `${at(u)}（${since(u)}前）`;
+  if (c.kind === "running" && s.state === "background") return tr`${at(u)} 応答・裏で ${since(u)}`;
+  if (c.kind === "running" && s.prompt_at) return tr`${at(s.prompt_at)} 開始・実行 ${since(s.prompt_at)}${isQuiet(s, c, now) ? tr`・動きなし ${since(s.updated_at)}` : ""}`;
+  if (c.kind === "running") return tr`${at(u)} 更新`;
+  if (c.kind === "attention" && s.state !== "stopped") return c.stalled ? tr`${at(u)} から更新なし（${since(u)}）` : tr`${at(u)} から待機（${since(u)}）`;
+  return tr`${at(u)}（${since(u)}前）`;
 }
 
 // 3列のときの「いま動いている」：時刻は短く「実行 5分」だけ（日時は真ん中の列と、マウスを乗せたときに出る）
 function timeShort(s, c, now) {
   const since = fmtDur(now - (c.kind === "running" && s.prompt_at ? s.prompt_at : s.updated_at) * 1000);
-  return c.kind === "running" ? `実行 ${since}` : `待ち ${since}`;
+  return c.kind === "running" ? tr`実行 ${since}` : tr`待ち ${since}`;
 }
 
 // ---- タスクの操作アイコン（マウスを乗せると出る。どれもワンクリック） ----
@@ -119,30 +119,30 @@ const editKey = (scope, t) => `${scope}:${t.id}`;
 
 function toolButtons(t, scope) {
   return `
-      <button class="ti" data-act="tedit" data-scope="${scope}" data-id="${t.id}" title="編集">${icon("edit")}</button>
-      ${isFable(t) ? `<button class="ti" data-act="tcopy" data-id="${t.id}" title="文をコピー（Fable のセッションに貼る）">${icon("copy")}</button>
-      <button class="ti" data-act="tmodel" data-id="${t.id}" data-v="" title="Fable 待ちから外す（元のタブに戻す）">${icon("now")}</button>` : `<button class="ti word" data-act="tmodel" data-id="${t.id}" data-v="fable" title="Fable 待ちに回す（使えるようになったら知らせます）">Fable</button>`}
-      ${t.session_id || isFable(t) ? "" : `<button class="ti" data-act="tlater" data-id="${t.id}" data-v="${t.later ? 0 : 1}" title="${t.later ? "今やるに戻す" : "あとでに回す"}">${icon(t.later ? "now" : "later")}</button>`}
-      ${t.spare || isFable(t) ? "" : `<button class="ti" data-act="tspare" data-id="${t.id}" data-v="1" title="⚡ 余力でやる（使い残しそうなときに送る）">⚡</button>`}
-      <button class="ti danger" data-act="del" data-id="${t.id}" title="削除（8秒間は元に戻せます）">${icon("del")}</button>`;
+      <button class="ti" data-act="tedit" data-scope="${scope}" data-id="${t.id}" title="${tr`編集`}">${icon("edit")}</button>
+      ${isFable(t) ? `<button class="ti" data-act="tcopy" data-id="${t.id}" title="${tr`文をコピー（Fable のセッションに貼る）`}">${icon("copy")}</button>
+      <button class="ti" data-act="tmodel" data-id="${t.id}" data-v="" title="${tr`Fable 待ちから外す（元のタブに戻す）`}">${icon("now")}</button>` : `<button class="ti word" data-act="tmodel" data-id="${t.id}" data-v="fable" title="${tr`Fable 待ちに回す（使えるようになったら知らせます）`}">Fable</button>`}
+      ${t.session_id || isFable(t) ? "" : `<button class="ti" data-act="tlater" data-id="${t.id}" data-v="${t.later ? 0 : 1}" title="${t.later ? tr("今やるに戻す") : tr("あとでに回す")}">${icon(t.later ? "now" : "later")}</button>`}
+      ${t.spare || isFable(t) ? "" : `<button class="ti" data-act="tspare" data-id="${t.id}" data-v="1" title="${tr`⚡ 余力でやる（使い残しそうなときに送る）`}">⚡</button>`}
+      <button class="ti danger" data-act="del" data-id="${t.id}" title="${tr`削除（8秒間は元に戻せます）`}">${icon("del")}</button>`;
 }
 // Fable 待ち：Fable が使えるようになったら取り掛かるタスク（model = "fable"）。専用のタブにまとめ、ほかのタブには出さない
 const isFable = (t) => t.model === "fable";
 const fableReady = () => !!(state && state.fable && state.fable.state === "ready");
 function fableMark(t) {
   if (!isFable(t) || t.done) return "";
-  return `<span class="fable-mark${fableReady() ? " ready" : ""}" title="${fableReady() ? "Fable が使えます" : "Fable が使えるようになるのを待っています"}">Fable</span>`;
+  return `<span class="fable-mark${fableReady() ? " ready" : ""}" title="${fableReady() ? tr("Fable が使えます") : tr("Fable が使えるようになるのを待っています")}">Fable</span>`;
 }
 // 残量の行：「使えるか」を先に、使えないときは戻る日時を出す
 function fableMeter(now) {
   const f = state.fable;
-  if (!f) return `<span>Fable の残量をまだ読めていません（パネルが開いていると1分ごとに読みます）</span>`;
-  const what = f.limited_by === "all" ? "全モデル共通の枠" : "Fable";
-  const head = f.state === "ready" ? `Fable を使えます・残り${f.remaining}%` : f.state === "low" ? `${f.limited_by === "all" ? "全モデル" : "Fable"} 残り${f.remaining}%` : `${what}は使い切りました`;
+  if (!f) return `<span>${tr`Fable の残量をまだ読めていません（パネルが開いていると1分ごとに読みます）`}</span>`;
+  const what = f.limited_by === "all" ? tr("全モデル共通の枠") : "Fable";
+  const head = f.state === "ready" ? tr`Fable を使えます・残り${f.remaining}%` : f.state === "low" ? tr`${f.limited_by === "all" ? tr("全モデル") : "Fable"} 残り${f.remaining}%` : tr`${what}は使い切りました`;
   let back = "";
   if (f.state !== "ready" && f.resets_at) {
     const d = new Date(f.resets_at * 1000);
-    back = `<span>${d.getMonth() + 1}/${d.getDate()}（${"日月火水木金土"[d.getDay()]}）${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")} に戻る</span>`;
+    back = `<span>${tr`${d.getMonth() + 1}/${d.getDate()}（${wday(d)}）${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")} に戻る`}</span>`;
   }
   return `<span>${head}</span><span class="bar"><i style="width:${f.remaining}%"></i></span>${back}`;
 }
@@ -154,25 +154,25 @@ function spareHtml(t) {
   const canSend = !!(s && s.can_send);
   const st = t.send_state;
   let tail = "";
-  if (st === "requested" || st === "sending") tail = `<span class="state">送信中…</span>`;
-  else if (st === "sent") tail = `<span class="state ok">送信済み</span>`;
+  if (st === "requested" || st === "sending") tail = `<span class="state">${tr`送信中…`}</span>`;
+  else if (st === "sent") tail = `<span class="state ok">${tr`送信済み`}</span>`;
   else if (canSend && tw.confirm === t.id)
-    tail = `<button class="confirm go" data-act="tsendyes" data-id="${t.id}">送る</button><button class="confirm" data-act="tsendno">やめる</button>`;
+    tail = `<button class="confirm go" data-act="tsendyes" data-id="${t.id}">${tr`送る`}</button><button class="confirm" data-act="tsendno">${tr`やめる`}</button>`;
   else if (canSend)
-    tail = `<button class="send${st === "error" ? " retry" : ""}" data-act="tsend" data-id="${t.id}" title="${st === "error" ? esc("送れませんでした：" + (t.send_error || "")) : "このセッションに指示として送る"}">${st === "error" ? "▶ 再送" : "▶ 送る"}</button>`;
+    tail = `<button class="send${st === "error" ? " retry" : ""}" data-act="tsend" data-id="${t.id}" title="${st === "error" ? esc(tr("送れませんでした：") + (t.send_error || "")) : tr("このセッションに指示として送る")}">${st === "error" ? tr("▶ 再送") : tr("▶ 送る")}</button>`;
   else if (t.session_id)
-    tail = `<span class="state" title="そのセッションを一度開くと送れるようになります">送り先未確認</span>`;
-  return `<span class="spare"><button class="bolt" data-act="tspare" data-id="${t.id}" data-v="0" title="⚡ を外す">⚡</button>${tail}</span>`;
+    tail = `<span class="state" title="${tr`そのセッションを一度開くと送れるようになります`}">${tr`送り先未確認`}</span>`;
+  return `<span class="spare"><button class="bolt" data-act="tspare" data-id="${t.id}" data-v="0" title="${tr`⚡ を外す`}">⚡</button>${tail}</span>`;
 }
 
 function starButtons(t) {
   const lv = t.important || 0;
   return `<span class="tstars${lv ? " set" : ""}">${[1, 2, 3].map((n) =>
-    `<button class="tstar${n <= lv ? " on" : ""}" data-act="tstar" data-id="${t.id}" data-n="${n}" data-cur="${lv}" title="重要度 ${n}">${n <= lv ? "★" : "☆"}</button>`).join("")}</span>`;
+    `<button class="tstar${n <= lv ? " on" : ""}" data-act="tstar" data-id="${t.id}" data-n="${n}" data-cur="${lv}" title="${tr`重要度 ${n}`}">${n <= lv ? "★" : "☆"}</button>`).join("")}</span>`;
 }
 // カードの中のタスク：行にマウスを乗せると、操作アイコンと星が出る
 function taskTools(t, scope) {
-  if (t.done) return `<button class="link" data-act="tundo" data-id="${t.id}">元に戻す</button>`;
+  if (t.done) return `<button class="link" data-act="tundo" data-id="${t.id}">${tr`元に戻す`}</button>`;
   return `<span class="ttools">${toolButtons(t, scope)}</span>${starButtons(t)}`;
 }
 
@@ -181,7 +181,7 @@ function taskText(t, scope, cls) {
     ? `<textarea class="tw-edit" rows="1" data-key="edit:${scope}:${t.id}" data-edit="${t.id}">${esc(t.text)}</textarea>`
     : cls === "ctext" && tw.openCard === t.id
       ? `<span class="${cls} open" data-act="topen" data-scope="${scope}" data-id="${t.id}">${esc(t.text)}</span>`
-      : `<span class="${cls}" data-act="topen" data-scope="${scope}" data-id="${t.id}" title="${esc(t.text)}">${leadHtml(t.text.split("\n")[0])}${t.text.includes("\n") ? `<span class="more">…（${t.text.split("\n").length}行）</span>` : ""}</span>`;
+      : `<span class="${cls}" data-act="topen" data-scope="${scope}" data-id="${t.id}" title="${esc(t.text)}">${leadHtml(t.text.split("\n")[0])}${t.text.includes("\n") ? `<span class="more">${tr`…（${t.text.split("\n").length}行）`}</span>` : ""}</span>`;
 }
 
 // タスクの1行目：先頭の日付と、「：」までの見出し（短いときだけ）を太くして、拾い読みしやすくする
@@ -204,9 +204,9 @@ function dayHtml(t, now) {
   if (!t.day || t.done) return "";
   const d = new Date(now), iso = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
   const today = iso(d), tomorrow = iso(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1));
-  if (t.day === today) return `<span class="day today" title="今日のタスク（文の先頭の日付）">今日</span>`;
-  if (t.day === tomorrow) return `<span class="day" title="明日のタスク（文の先頭の日付）">明日</span>`;
-  if (t.day < today) return `<span class="day over" title="日付を過ぎています（${esc(t.day)}）">過ぎた</span>`;
+  if (t.day === today) return `<span class="day today" title="${tr`今日のタスク（文の先頭の日付）`}">${tr`今日`}</span>`;
+  if (t.day === tomorrow) return `<span class="day" title="${tr`明日のタスク（文の先頭の日付）`}">${tr`明日`}</span>`;
+  if (t.day < today) return `<span class="day over" title="${tr`日付を過ぎています（${esc(t.day)}）`}">${tr`過ぎた`}</span>`;
   return "";
 }
 
@@ -226,7 +226,21 @@ function taskItems(tasks) {
 function starsHtml(s) {
   const cur = s.stars || 0;
   return `<span class="stars">${[1, 2, 3].map((n) =>
-    `<button class="star${n <= cur ? " on" : ""}" data-act="star" data-sid="${esc(s.session_id)}" data-n="${n}" data-cur="${cur}" title="重要度 ${n}${n === cur ? "（もう一度押すと外す）" : ""}">${n <= cur ? "★" : "☆"}</button>`).join("")}</span>`;
+    `<button class="star${n <= cur ? " on" : ""}" data-act="star" data-sid="${esc(s.session_id)}" data-n="${n}" data-cur="${cur}" title="${tr`重要度 ${n}${n === cur ? tr("（もう一度押すと外す）") : ""}`}">${n <= cur ? "★" : "☆"}</button>`).join("")}</span>`;
+}
+
+// スマホ（Remote Control）から使えるかの印（placing.phone が決める。s.phone が無いものには出さない）
+// カードには 3 つとも出す。行には、使えないものだけ出す（ほとんどが「使える」なので、行に全部出すと景色になる）
+const PHONE = {
+  on: [tr("スマホ可"), tr("スマホから開けます（動いていて、Remote Control が入っています）")],
+  sleep: [tr("停止中"), tr("PC で止まっています。指示を送ると起きて、スマホからも開けるようになります")],
+  off: [tr("スマホ未接続"), tr("Remote Control が入っていません。スマホからは開けません。メモリが足りないとき、アプリに止められやすいセッションです")],
+};
+function phoneChip(s, row) {
+  const p = PHONE[s.phone];
+  // 自動タスクが始めたセッションは、終わると止まるのがふつうなので「停止中」を出さない（写しの「読む」で分かる）
+  if (!p || (row && s.phone === "on") || (s.task_run && s.phone === "sleep")) return "";
+  return `<span class="ph ph-${s.phone}" title="${esc(p[1])}">${row && s.phone === "off" ? tr("未接続") : p[0]}</span>`;
 }
 
 function cardHtml(s, c, tasks, now) {
@@ -238,27 +252,27 @@ function cardHtml(s, c, tasks, now) {
   // 1行要約（summarize.py）があるときは、それを主役にして、応答の文は「全文」を押したときだけ出す
   const hasAsk = !!s.ask && showHint;
   const hintOpen = openHints.has(s.session_id);
-  const hint = showHint ? `<div class="hint${hasAsk ? " full" : ""}${hintOpen ? " open" : ""}" data-act="hint" data-sid="${sid}" title="${hintOpen ? "クリックで閉じる" : "クリックで全文"}">${mdHtml(hintText(s))}</div>` : "";
+  const hint = showHint ? `<div class="hint${hasAsk ? " full" : ""}${hintOpen ? " open" : ""}" data-act="hint" data-sid="${sid}" title="${hintOpen ? tr("クリックで閉じる") : tr("クリックで全文")}">${mdHtml(hintText(s))}</div>` : "";
   const ask = hasAsk ? `<p class="askline">${hl(s.ask)}</p>${(s.asks || []).length ? `<ul class="asks">${s.asks.map((a) => `<li>${hl(a)}</li>`).join("")}</ul>` : ""}` : "";
   const past = inTimeline(c), mark = past ? markOf(s) : c.label;
   const detail = s.detail && !showHint ? `<div class="detail" title="${esc(s.detail)}">${esc(s.detail)}</div>` : "";
   return `
   <article class="card k-${past ? "past" : c.kind}" data-drop="${sid}" data-sess="${sid}">
-    <div class="row1"><span class="lead">${starsHtml(s)}${mark ? `<span class="badge"${past ? ' title="応答の中身から自動で付けた目印です（参考）"' : ""}>${esc(mark)}</span>` : ""}</span><span class="time" data-time="${sid}" title="${esc(timeText(s, c, now))}">${timeText(s, c, now)}</span></div>
+    <div class="row1"><span class="lead">${starsHtml(s)}${mark ? `<span class="badge"${past ? ` title="${tr("応答の中身から自動で付けた目印です（参考）")}"` : ""}>${esc(mark)}</span>` : ""}${phoneChip(s)}</span><span class="time" data-time="${sid}" title="${esc(timeText(s, c, now))}">${timeText(s, c, now)}</span></div>
     ${s.topic ? `<div class="proj"><span class="pname pc"${pcAttr(s)} title="${esc(title)}\n${esc(s.cwd || "")}\n${sid}">${hl(title)}</span>${caseChip(s)}</div>
     <h3 title="${esc(s.topic)}">${hl(s.topic)}</h3>` : `<h3 class="pc"${pcAttr(s)} title="${esc(title)}\n${sid}">${hl(title)}</h3>
-    <div class="proj"><span class="pname" title="${esc(s.cwd || "")}">${hl(s.project || "フォルダ不明")}</span>${caseChip(s)}</div>`}
-    ${c.kind === "running" && s.prompt ? `<p class="askline now">指示：${hl(s.prompt)}</p>` : ""}${detail}${ask}${hint}
+    <div class="proj"><span class="pname" title="${esc(s.cwd || "")}">${hl(s.project || tr("フォルダ不明"))}</span>${caseChip(s)}</div>`}
+    ${c.kind === "running" && s.prompt ? `<p class="askline now">${tr`指示：${hl(s.prompt)}`}</p>` : ""}${detail}${ask}${hint}
     ${tasks.length ? `<ul class="tasks">${taskItems(tasks)}</ul>` : ""}
-    ${addOpen === s.session_id ? `<form class="add" data-sid="${sid}"><textarea rows="1" data-key="add:${sid}" data-addfor="${sid}" placeholder="次にやることを入力して Enter（Shift+Enter で改行・Esc でやめる）"></textarea></form>` : ""}
+    ${addOpen === s.session_id ? `<form class="add" data-sid="${sid}"><textarea rows="1" data-key="add:${sid}" data-addfor="${sid}" placeholder="${tr`次にやることを入力して Enter（Shift+Enter で改行・Esc でやめる）`}"></textarea></form>` : ""}
     <div class="actions">
-      ${past ? (s.acked ? `<button class="link" data-act="unack" data-sid="${sid}">済みを取り消す</button>`
-        : `<button class="primary" data-act="ack" data-sid="${sid}" title="対応した・見た印を付けて、一覧から片付ける（8秒間は元に戻せます。「すべて」で見られ、次の応答が来ると戻ります）">済み</button>`) : ""}
-      ${hasAsk ? `<button class="link" data-act="hint" data-sid="${sid}">${hintOpen ? "全文を閉じる" : "全文"}</button>` : ""}
-      ${c.kind !== "ended" && addOpen !== s.session_id ? `<button class="link plus" data-act="addopen" data-sid="${sid}">＋ 次にやること</button>` : ""}
+      ${past ? (s.acked ? `<button class="link" data-act="unack" data-sid="${sid}">${tr`済みを取り消す`}</button>`
+        : `<button class="primary" data-act="ack" data-sid="${sid}" title="${tr`対応した・見た印を付けて、一覧から片付ける（8秒間は元に戻せます。「すべて」で見られ、次の応答が来ると戻ります）`}">${tr`済み`}</button>`) : ""}
+      ${hasAsk ? `<button class="link" data-act="hint" data-sid="${sid}">${hintOpen ? tr("全文を閉じる") : tr("全文")}</button>` : ""}
+      ${c.kind !== "ended" && addOpen !== s.session_id ? `<button class="link plus" data-act="addopen" data-sid="${sid}">${tr`＋ 次にやること`}</button>` : ""}
       <span class="spacer"></span>
-      ${openRows.has(s.session_id) ? `<button class="link" data-act="rowclose" data-sid="${sid}">たたむ</button>` : ""}
-      ${open ? "" : `<button class="link" data-act="hide" data-sid="${sid}" title="このカードを一覧から外す（次の指示で再表示）">非表示</button>`}
+      ${openRows.has(s.session_id) ? `<button class="link" data-act="rowclose" data-sid="${sid}">${tr`たたむ`}</button>` : ""}
+      ${open ? "" : `<button class="link" data-act="hide" data-sid="${sid}" title="${tr`このカードを一覧から外す（次の指示で再表示）`}">${tr`非表示`}</button>`}
     </div>
   </article>`;
 }
@@ -270,22 +284,22 @@ function rowHtml(s, c, tasks, now) {
   const title = s.title || base(s.cwd) || s.session_id.slice(0, 8);
   const openN = tasks.filter((t) => !t.done).length;
   const running = c.kind === "running", past = inTimeline(c);
-  const sum = running ? (s.prompt ? "指示：" + s.prompt : s.detail || "") : c.kind === "attention" ? (s.detail || "") : (s.ask || mdPlain((s.hint || s.detail || "").split("\n").find((l) => l.trim() && !/^\s*```/.test(l)) || ""));
+  const sum = running ? (s.prompt ? tr("指示：") + s.prompt : s.detail || "") : c.kind === "attention" ? (s.detail || "") : (s.ask || mdPlain((s.hint || s.detail || "").split("\n").find((l) => l.trim() && !/^\s*```/.test(l)) || ""));
   const when = paneMQ.matches ? timeShort(s, c, now) : timeText(s, c, now);
   return `
   <div class="row k-${past ? "past" : c.kind}${past && s.acked ? " done" : ""}${isQuiet(s, c, now) ? " quiet" : ""}"${paneMQ.matches ? ' tabindex="0"' : ""} data-drop="${sid}" data-sess="${sid}" data-act="rowopen" data-sid="${sid}">
     ${running ? '<span class="dot"></span>' : ""}
     ${past ? `<span class="rclock" title="${esc(timeText(s, c, now))}">${clock(lastAt(s))}</span>` : `<span class="badge">${esc(c.label)}</span>`}
     ${starsHtml(s)}
-    <span class="rname pc${s.topic ? "" : " only"}"${pcAttr(s)} title="${esc(title)}\n${esc(s.cwd || "")}">${hl(title)}</span>
+    <span class="rname pc${s.topic ? "" : " only"}"${pcAttr(s)} title="${esc(title)}\n${esc(s.cwd || "")}">${phoneChip(s, true)}${hl(title)}</span>
     ${s.topic ? `<span class="rtopic" title="${esc(s.topic)}">${hl(s.topic)}</span>` : ""}
     ${caseChip(s)}
     <span class="rsum" title="${esc(sum)}${running && s.detail ? "\n" + esc(s.detail) : ""}">${hl(sum)}</span>
-    ${openN ? `<span class="rtasks" title="次にやること ${openN} 件">☐ ${openN}</span>` : ""}
-    ${past ? `<span class="rmark" title="応答の中身から自動で付けた目印です（参考）">${markOf(s)}</span>`
+    ${openN ? `<span class="rtasks" title="${tr`次にやること ${openN} 件`}">☐ ${openN}</span>` : ""}
+    ${past ? `<span class="rmark" title="${tr`応答の中身から自動で付けた目印です（参考）`}">${markOf(s)}</span>`
       : `<span class="time" data-time="${sid}"${paneMQ.matches ? ' data-short="1"' : ""} title="${esc(timeText(s, c, now))}">${when}</span>`}
-    <span class="rbtns">${!past ? "" : s.acked ? `<button class="link" data-act="unack" data-sid="${sid}" title="済みを取り消す">戻す</button>`
-      : `<button data-act="ack" data-sid="${sid}" title="対応した・見た印を付けて、一覧から片付ける（8秒間は元に戻せます。「すべて」で見られ、次の応答が来ると戻ります）">済み</button>`}</span>
+    <span class="rbtns">${!past ? "" : s.acked ? `<button class="link" data-act="unack" data-sid="${sid}" title="${tr`済みを取り消す`}">${tr`戻す`}</button>`
+      : `<button data-act="ack" data-sid="${sid}" title="${tr`対応した・見た印を付けて、一覧から片付ける（8秒間は元に戻せます。「すべて」で見られ、次の応答が来ると戻ります）`}">${tr`済み`}</button>`}</span>
   </div>`;
 }
 

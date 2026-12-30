@@ -16,7 +16,8 @@ your machine (board)  ──PUT /push, secret key──▶  Worker + KV  ◀─�
 
 - **What leaves your machine:** for each session its name, project name, your latest prompt, Claude's latest
   reply and what it is asking; the text of your tasks; the titles and descriptions of your scheduled tasks; and,
-  where the desktop app has one, the link that opens the session on claude.ai. Folder paths and the current
+  where the desktop app has one, the link that opens the session on claude.ai and whether the session can be
+  used from your phone right now. Folder paths and the current
   tool activity are not sent. It is stored in a KV namespace in *your* Cloudflare account.
 - **Who can read it:** only people who pass the Cloudflare Access login *and* are on your own list of email
   addresses. If that is not acceptable for what you work on, do not set this up.

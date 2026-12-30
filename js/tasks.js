@@ -16,7 +16,7 @@ readFold();
 narrowMQ.addEventListener("change", () => { readFold(); if (state) render(); });
 let dragFromList = false;
 // タスク欄が右の列にあるとき（1000px 以上）は、タブで切り替えずに4つのまとまりを全部出す。⚡ の一覧を見ているときだけは1つの一覧
-const SECS = { now: "今やる", later: "あとで", fable: "Fable", session: "セッション" };
+const SECS = { now: tr("今やる"), later: tr("あとで"), fable: "Fable", session: tr("セッション") };
 const stacked = () => wideMQ.matches && tw.view !== "spare";
 tw.secAdd = null;  // 「＋ 追加」を押して、見出しの下に入力欄を開いているまとまり
 tw.added = null;   // いま追加したタスクの番号（少しの間、色を付けて知らせる）
@@ -131,27 +131,27 @@ function renderTasks(now) {
   if (!doneList.length) tw.showDone = false;
 
   const tab = (v, label, n, cls = "", tip = "") => `<button class="${view === v ? "on" : ""}${cls}" title="${tip}" data-act="tview" data-v="${v}">${label}<span class="n">${n}</span></button>`;
-  $("tw-tabs").stableHTML = `${tab("now", "今やる", nNow)}${tab("later", "あとで", nLater)}${tab("session", "セッション", nSess)}${tab("fable", "Fable", nFable, fableReady() && nFable ? " ready" : "", "Fable が使えるようになったら取り掛かるタスク")}`;
+  $("tw-tabs").stableHTML = `${tab("now", tr("今やる"), nNow)}${tab("later", tr("あとで"), nLater)}${tab("session", tr("セッション"), nSess)}${tab("fable", "Fable", nFable, fableReady() && nFable ? " ready" : "", tr("Fable が使えるようになったら取り掛かるタスク"))}`;
   // ⚡：残量とリセットまでの時間は、マウスを乗せると出る（ふだんの残量はページ上部に出ている）
-  const usageText = u ? `${u.label} 残り${u.remaining}%・リセットまで${fmtDur(u.seconds_left * 1000)}` : "";
+  const usageText = u ? tr`${u.label} 残り${u.remaining}%・リセットまで${fmtDur(u.seconds_left * 1000)}` : "";
   const good = u && u.good_time && nSpare;
   $("tw-tools").stableHTML = `
-    ${nSpare || view === "spare" ? `<button class="chip-bolt${view === "spare" ? " on" : ""}${good ? " good" : ""}" data-act="tview" data-v="${view === "spare" ? "now" : "spare"}" title="⚡ の付いたタスクだけを見る${usageText ? "（" + usageText + "）" : ""}">${good ? `⚡ 投げどき ${nSpare}` : `⚡ ${nSpare}`}</button>` : ""}
-    <button class="fold" data-act="tfold" title="${tw.fold ? "タスク欄をひらく" : "タスク欄をたたむ（タブと追加欄だけにする）"}">${tw.fold ? "▸" : "▾"}${narrowMQ.matches ? (tw.fold ? " 開く" : " たたむ") : ""}</button>`;
+    ${nSpare || view === "spare" ? `<button class="chip-bolt${view === "spare" ? " on" : ""}${good ? " good" : ""}" data-act="tview" data-v="${view === "spare" ? "now" : "spare"}" title="${tr`⚡ の付いたタスクだけを見る${usageText ? tr`（${usageText}）` : ""}`}">${good ? tr`⚡ 投げどき ${nSpare}` : `⚡ ${nSpare}`}</button>` : ""}
+    <button class="fold" data-act="tfold" title="${tw.fold ? tr("タスク欄をひらく") : tr("タスク欄をたたむ（タブと追加欄だけにする）")}">${tw.fold ? "▸" : "▾"}${narrowMQ.matches ? (tw.fold ? tr(" 開く") : tr(" たたむ")) : ""}</button>`;
   $("tasks").classList.toggle("folded", tw.fold);
   $("tasks").classList.toggle("stacked", stack);
   $("tw-stack").hidden = !stack;
   // 残量メーターは ⚡ の一覧を見ているときだけ
   $("tw-meter").className = "meter" + (view === "fable" ? (fableReady() ? " good" : "") : u && u.good_time ? " good" : "");
   $("tw-meter").stableHTML = view === "fable" ? fableMeter(now) : u && view === "spare"
-    ? `<span>${usageText}</span><span class="bar"><i style="width:${u.remaining}%"></i></span>${u.good_time ? "<span>今のペースだと使い残しそうです</span>" : ""}`
+    ? `<span>${usageText}</span><span class="bar"><i style="width:${u.remaining}%"></i></span>${u.good_time ? `<span>${tr("今のペースだと使い残しそうです")}</span>` : ""}`
     : "";
   // 追加欄はどのタブでも出す（高さが跳ねないように）。セッション・⚡ のタブで足したものは「今やる」に入る
   const to = addView();
-  $("tw-add").placeholder = stack ? "＋ 今やる に追加" : to === "fable" ? "＋ Fable でやることを追加" : to === "later" ? "＋ あとでやることを追加" : "＋ タスクを追加";
+  $("tw-add").placeholder = stack ? tr("＋ 今やる に追加") : to === "fable" ? tr("＋ Fable でやることを追加") : to === "later" ? tr("＋ あとでやることを追加") : tr("＋ タスクを追加");
 
-  const where = (sid) => names[sid] || "（終了したセッション）";
-  const goto = (sid, full) => `<button class="where${pcs[sid] ? " pc" : ""}"${pcs[sid] || ""} data-act="goto" data-sid="${esc(sid)}" title="${esc(where(sid))}${topics[sid] ? "\n" + esc(topics[sid]) : ""}（押すとカードへ移動）">${hl(where(sid))}${full && topics[sid] ? `<b>${hl(topics[sid])}</b>` : ""}</button>`;
+  const where = (sid) => names[sid] || tr("（終了したセッション）");
+  const goto = (sid, full) => `<button class="where${pcs[sid] ? " pc" : ""}"${pcs[sid] || ""} data-act="goto" data-sid="${esc(sid)}" title="${tr`${esc(where(sid))}${topics[sid] ? "\n" + esc(topics[sid]) : ""}（押すとカードへ移動）`}">${hl(where(sid))}${full && topics[sid] ? `<b>${hl(topics[sid])}</b>` : ""}</button>`;
   // 行：☐ 文 [セッション名] [操作アイコン（マウスを乗せると出る）][☆☆☆]。文を押すと全文を開く
   const row = (t, view = tw.view) => {
     const editing = tw.edit === editKey("w", t);
@@ -160,15 +160,15 @@ function renderTasks(now) {
     const lv = t.important || 0;
     const late = !t.done && !editing && !!t.day && t.day < today && !tidy.decided.has(t.id) && !tidyShown.has(t.id);  // 文の先頭の日付を過ぎた（今日の整理に出ているものは、そちらで）
     const over = t.done || editing ? "" : `<span class="ttools over">${toolButtons(t, "w")}${lv ? "" : starButtons(t)}</span>`;
-    const tail = t.done ? `<button class="link" data-act="tundo" data-id="${t.id}">元に戻す</button>` : spareHtml(t) + (view === "fable" && fableReady() && !editing ? `<button class="tcopy" data-act="tcopy" data-id="${t.id}" title="文をコピーして、Fable のセッションに貼る">コピー</button>` : "") + (lv ? starButtons(t) : "");
+    const tail = t.done ? `<button class="link" data-act="tundo" data-id="${t.id}">${tr`元に戻す`}</button>` : spareHtml(t) + (view === "fable" && fableReady() && !editing ? `<button class="tcopy" data-act="tcopy" data-id="${t.id}" title="${tr`文をコピーして、Fable のセッションに貼る`}">${tr`コピー`}</button>` : "") + (lv ? starButtons(t) : "");
     return `<li data-task="${t.id}" draggable="${editing ? "false" : "true"}" class="${t.done ? "done" : ""}${weightCls(t, now)}${isOpen ? " open" : ""}${t.id === tw.added ? " added" : ""}">
       <div class="tw-row"><input type="checkbox" data-act="tdone" data-id="${t.id}" ${t.done ? "checked" : ""}><span class="twrap">${taskText(t, "w", "tw-text")}${over}</span>${meta}${tail}</div>
       ${isOpen ? `<div class="tw-full">${esc(t.text)}</div>` : ""}
       ${late ? `<div class="tw-overacts">${["done", "date", "drop"].map((v) => tidyBtn(t, v)).join("")}</div>${tidy.date === t.id ? tidyDayRow(t) : ""}` : ""}
-      ${t.spare && t.send_state === "error" && t.send_error ? `<div class="tw-err">送れませんでした：${esc(t.send_error)}</div>` : ""}
+      ${t.spare && t.send_state === "error" && t.send_error ? `<div class="tw-err">${tr`送れませんでした：${esc(t.send_error)}`}</div>` : ""}
     </li>`;
   };
-  const empties = { now: "今やることはありません。", later: "あとでやることはありません。", session: "セッションの次にやることはありません。", spare: "⚡ の付いたタスクはありません。", fable: "Fable でやりたいことを、ここにためておけます。使えるようになったら通知します。" };
+  const empties = { now: tr("今やることはありません。"), later: tr("あとでやることはありません。"), session: tr("セッションの次にやることはありません。"), spare: tr("⚡ の付いたタスクはありません。"), fable: tr("Fable でやりたいことを、ここにためておけます。使えるようになったら通知します。") };
   patchList($("tw-list"), stack ? [] : shown.map((t) => ({ key: "t" + t.id, html: row(t) })), stack ? "" : `<li class="tw-empty">${empties[view]}</li>`);
   // 日付の来た Fable のタスクは「今やる」に出るので、Fable には重ねて出さない
   const items4 = { now: lists.now, later: lists.later, session: lists.session, fable: lists.fable.filter(parked) };
@@ -180,9 +180,9 @@ function renderTasks(now) {
     // いま追加したものが「ほか n 件」の中に入るときも、その間は出す（どこへ行ったか分からなくならないように）
     const items = items4[v], cap = Math.max(caps[v], tw.added === null || tw.secFold.has(v) ? 0 : items4[v].findIndex((t) => t.id === tw.added) + 1);
     const n = items.filter((t) => !t.done).length, shut = tw.secFold.has(v);
-    head.stableHTML = `<button class="secname" data-act="tsecfold" data-v="${v}" aria-expanded="${!shut}" title="${shut ? "ひらく" : "たたむ"}">${shut ? "▸" : "▾"} ${SECS[v]}<span class="n">${n}</span></button>`
-      + (v === "session" ? "" : `<button class="secadd" data-act="tsecadd" data-v="${v}" title="「${SECS[v]}」に追加">＋ 追加</button>`);
-    form.stableHTML = tw.secAdd === v ? `<form class="add" data-sid="" data-sec="${v}"><textarea rows="1" data-key="sec:${v}" data-secadd="${v}" placeholder="「${SECS[v]}」に追加するタスク" aria-label="「${SECS[v]}」に追加するタスク"></textarea><div class="tw-hint">Enter で追加（続けて書けます）・Esc で閉じる</div></form>` : "";
+    head.stableHTML = `<button class="secname" data-act="tsecfold" data-v="${v}" aria-expanded="${!shut}" title="${shut ? tr("ひらく") : tr("たたむ")}">${shut ? "▸" : "▾"} ${SECS[v]}<span class="n">${n}</span></button>`
+      + (v === "session" ? "" : `<button class="secadd" data-act="tsecadd" data-v="${v}" title="${tr`「${SECS[v]}」に追加`}">${tr`＋ 追加`}</button>`);
+    form.stableHTML = tw.secAdd === v ? `<form class="add" data-sid="" data-sec="${v}"><textarea rows="1" data-key="sec:${v}" data-secadd="${v}" placeholder="${tr`「${SECS[v]}」に追加するタスク`}" aria-label="${tr`「${SECS[v]}」に追加するタスク`}"></textarea><div class="tw-hint">${tr`Enter で追加（続けて書けます）・Esc で閉じる`}</div></form>` : "";
     meter.className = "meter" + (fableReady() ? " good" : "");
     meter.hidden = v !== "fable" || shut;
     meter.stableHTML = v === "fable" ? fableMeter(now) : "";
@@ -193,21 +193,21 @@ function renderTasks(now) {
       lines.push({ key: "t" + t.id, html: row(t, v) });
     });
     const rest = items.length - cap;
-    foot.stableHTML = shut ? "" : rest > 0 ? `<button class="link more" data-act="tsecall" data-v="${v}">ほか ${rest} 件を表示</button>`
-      : tw.secAll.has(v) ? `<button class="link more" data-act="tsecall" data-v="${v}">少なく表示</button>` : "";
+    foot.stableHTML = shut ? "" : rest > 0 ? `<button class="link more" data-act="tsecall" data-v="${v}">${tr`ほか ${rest} 件を表示`}</button>`
+      : tw.secAll.has(v) ? `<button class="link more" data-act="tsecall" data-v="${v}">${tr`少なく表示`}</button>` : "";
     patchList(ul, lines, shut ? "" : `<li class="tw-empty">${empties[v]}</li>`);
   } };
   drawSecs(stack ? secCaps(items4) : {});
   $("tw-list").className = "tw" + (tw.showAll ? " all" : "");
 
   $("tw-foot").stableHTML = [
-    hidden > 0 && !stack ? `<button class="link" data-act="tall">ほか ${hidden} 件を表示</button>` : "",
-    tw.showAll && list.length > LIMIT && !stack ? `<button class="link" data-act="tall">${LIMIT}件に戻す</button>` : "",
-    doneList.length ? `<button class="link" data-act="tdonelist" title="この24時間に済みにしたタスク（▶ でセッションへ送ったものを含む。押すと一覧。元に戻せます）">済みにしたもの ${doneList.length} ${tw.showDone ? "▾" : "▸"}</button>` : "",
+    hidden > 0 && !stack ? `<button class="link" data-act="tall">${tr`ほか ${hidden} 件を表示`}</button>` : "",
+    tw.showAll && list.length > LIMIT && !stack ? `<button class="link" data-act="tall">${tr`${LIMIT}件に戻す`}</button>` : "",
+    doneList.length ? `<button class="link" data-act="tdonelist" title="${tr`この24時間に済みにしたタスク（▶ でセッションへ送ったものを含む。押すと一覧。元に戻せます）`}">${tr`済みにしたもの ${doneList.length} ${tw.showDone ? "▾" : "▸"}`}</button>` : "",
   ].join("") + (tw.showDone ? `<ul class="tw donelist">${doneList.map((t) => `
       <li class="done"><div class="tw-row"><span class="tw-text" title="${esc(t.text)}">${esc(t.text.split("\n")[0])}</span>
-        <span class="when">${t.done_at ? fmtAt(t.done_at, now) + (t.dropped ? " にやめた" : t.send_state === "sent" ? " に送信" : " に済み") : ""}</span>
-        <button class="link" data-act="tundo" data-id="${t.id}">元に戻す</button></div></li>`).join("")}</ul>` : "");
+        <span class="when">${t.done_at ? fmtAt(t.done_at, now) + (t.dropped ? tr(" にやめた") : t.send_state === "sent" ? tr(" に送信") : tr(" に済み")) : ""}</span>
+        <button class="link" data-act="tundo" data-id="${t.id}">${tr`元に戻す`}</button></div></li>`).join("")}</ul>` : "");
   // 描いた行の高さを測り、見積もりと違ったら件数を決め直す（入るのに「ほか n 件」に隠れるのを防ぐ）
   if (stack && !tw.fold) for (let i = 0; i < 4 && measureRows(items4); i++) drawSecs(secCaps(items4));
 }
@@ -279,11 +279,11 @@ function taskAction(act, el) {
   else if (act === "tspare") api("PATCH", `/api/tasks/${id}`, { spare: el.dataset.v === "1" });
   else if (act === "tmodel") {
     tw.open = null; api("PATCH", `/api/tasks/${id}`, { model: el.dataset.v || null });
-    toast(el.dataset.v ? "Fable 待ちに回しました" : "Fable 待ちから外しました");
+    toast(el.dataset.v ? tr("Fable 待ちに回しました") : tr("Fable 待ちから外しました"));
   }
   else if (act === "tcopy") {
     const t = state.tasks.find((x) => x.id === Number(id));
-    if (t) copyText(t.text).then((ok) => toast(ok ? "コピーしました。Fable のセッションに貼ってください" : "コピーできませんでした"));
+    if (t) copyText(t.text).then((ok) => toast(ok ? tr("コピーしました。Fable のセッションに貼ってください") : tr("コピーできませんでした")));
   }
   else if (act === "tsend") { tw.confirm = Number(id); render(); }
   else if (act === "tsendno") { tw.confirm = null; render(); }
@@ -292,7 +292,7 @@ function taskAction(act, el) {
   else if (act === "goto") {
     if (boardView !== "sessions") setView("sessions");  // カードはセッションのタブにある
     let card = document.querySelector(`[data-sess="${CSS.escape(el.dataset.sid)}"]`);
-    if (!card) return toast("このセッションはボードに出ていません");
+    if (!card) return toast(tr("このセッションはボードに出ていません"));
     if (card.classList.contains("row")) {
       openRow(el.dataset.sid);
       card = document.querySelector(`[data-sess="${CSS.escape(el.dataset.sid)}"]`);

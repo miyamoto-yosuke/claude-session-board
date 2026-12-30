@@ -10,6 +10,8 @@
 import json
 import re
 
+from lang import T, lang
+
 MODEL = "sonnet"  # Haiku は同じ応答でも分け方が揺れた（8件中2件）ので Sonnet にした（2026-12-01）
 MAX_TOKENS = 500
 TEXT_LIMIT = 12000   # モデルに渡す応答の長さの上限（超える分は、頭7割と末尾3割を残す）
@@ -51,6 +53,27 @@ ask の書き方（日本語の1文。です・ます調。80字を超えない�
 - "report"：何が終わったか・何が分かったかの結論を書く
 - 「応答では」「アシスタントは」のような書き出しにしない"""
 
+# 英語のとき、文面の最後に足す（文面そのものは日本語のまま。分け方の決まりを2つの言葉で持つと、ずれるため）
+_EN_NOTE = """
+
+Language: write every text value in the JSON (todo, check, optional, ask) in English.
+Read the length limits as words: 40字 means about 12 words, 80字 means about 25 words.
+Keep the JSON keys and the kind values exactly as specified above."""
+_EN_TOPIC_NOTE = """
+
+Language: write the topic in English, as a short noun phrase of at most 5 words."""
+
+
+def system():
+    """要約を頼む文面（いまの言葉で答えさせる）"""
+    return SYSTEM + (_EN_NOTE if lang() == "en" else "")
+
+
+def topic_system():
+    """作業名を頼む文面（いまの言葉で答えさせる）"""
+    return TOPIC_SYSTEM + (_EN_TOPIC_NOTE if lang() == "en" else "")
+
+
 # ---- 作業名（そのセッションが何の作業か） ----
 # 要約とは別に聞く。一緒に作らせると、要約の分け方（お願い・確認・報告）が余分に揺れた（10件中2件。2026-12-17）。
 # 別なので、応答を待たずに、指示を出した直後に付けられる（動いているセッションこそ見分けたい）
@@ -79,7 +102,7 @@ def clip(text, limit):
     if not text or len(text) <= limit:
         return text
     head, tail = int(limit * 0.7), int(limit * 0.3)
-    return text[:head].rstrip() + "\n…（中略）…\n" + text[-tail:].lstrip()
+    return text[:head].rstrip() + "\n" + T("…（中略）…") + "\n" + text[-tail:].lstrip()
 
 
 def prompt_for(text):
@@ -154,10 +177,10 @@ def parse(reply):
 
 def label(kind, n_asks):
     """カードのバッジに出す見出し"""
-    name = {"question": "質問", "request": "お願い", "review": "確認"}.get(kind)
+    name = {"question": T("質問"), "request": T("お願い"), "review": T("確認")}.get(kind)
     if not name:
-        return "報告"
-    return f"{name} {n_asks}件" if n_asks >= 2 and kind != "question" else name
+        return T("報告")
+    return T("{name} {n}件", name=name, n=n_asks) if n_asks >= 2 and kind != "question" else name
 
 
 def need(kind):

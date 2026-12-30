@@ -5,6 +5,8 @@ import re
 import time
 import sqlite3
 
+from lang import T
+
 HOME = os.path.expanduser("~")
 STATUS_DIR = os.environ.get("SESSION_BOARD_DIR") or os.path.join(HOME, ".claude", "status")
 DB_PATH = os.path.join(STATUS_DIR, "board.db")
@@ -240,7 +242,7 @@ def usage_pace(con, now=None):
     soon = left <= (24 * 3600 if length > 6 * 3600 else 2 * 3600)
     fresh = now - (ts or 0) < USAGE_STALE
     return {
-        "label": "週" if length > 6 * 3600 else "5時間",
+        "label": T("週") if length > 6 * 3600 else T("5時間"),
         "percent_used": round(used),
         "remaining": max(0, round(100 - used)),
         "resets_at": resets,

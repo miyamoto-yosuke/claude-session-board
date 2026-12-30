@@ -66,7 +66,7 @@ function mdHtml(text) {
     else if ((m = line.match(/^\s{0,3}#{1,6}\s+(.*)$/))) out.push(`<b class="mh">${mdInline(m[1])}</b>`);
     else if (/^\s*([-*_])\1{2,}\s*$/.test(line)) out.push('<span class="mhr"></span>');
     else if (/^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/.test(line) && line.includes("|")) continue;  // 表の区切りの行
-    else if ((m = line.match(/^(\s*)[-*]\s+(.*)$/))) out.push(`${m[1]}・${mdInline(m[2])}`);
+    else if ((m = line.match(/^(\s*)[-*]\s+(.*)$/))) out.push(`${m[1]}${BULLET}${mdInline(m[2])}`);
     else out.push(mdInline(line));
   }
   return out.join("\n");
@@ -77,13 +77,13 @@ const mdPlain = (line) => String(line || "").replace(/^\s{0,3}#{1,6}\s+/, "").re
 
 function fmtDur(ms) {
   const s = Math.max(0, Math.round(ms / 1000));
-  if (s < 60) return `${s}秒`;
+  if (s < 60) return tr`${s}秒`;
   const m = Math.floor(s / 60);
-  if (m < 60) return `${m}分`;
+  if (m < 60) return tr`${m}分`;
   const h = Math.floor(m / 60);
   // 10時間を超えたら分は省く（カードの上の行に収めるため）
-  if (h < 24) return `${h}時間${h < 10 && m % 60 ? (m % 60) + "分" : ""}`;
-  return `${Math.floor(h / 24)}日`;
+  if (h < 24) return tr`${h}時間${h < 10 && m % 60 ? (m % 60) + tr("分") : ""}`;
+  return tr`${Math.floor(h / 24)}日`;
 }
 
 // どの区画に出すかは、サーバーが決めて付けてくる（placing.py。ボード・パネル・通知で同じ判定）
@@ -162,7 +162,7 @@ function pcAttr(s) {
 function caseChip(s) {
   const k = caseOf(s), n = caseN.get(k) || 0;
   if (caseFilter || n < 2) return "";
-  return `<button class="casechip" data-act="case" data-case="${esc(k)}" title="同じ案件「${esc(k)}」のセッションが ${n} 件あります。押すと、この案件だけを表示します">案件 ${n}</button>`;
+  return `<button class="casechip" data-act="case" data-case="${esc(k)}" title="${tr`同じ案件「${esc(k)}」のセッションが ${n} 件あります。押すと、この案件だけを表示します`}">${tr`案件 ${n}`}</button>`;
 }
 const storedOpen = (id) => { try { return localStorage.getItem("open:" + id) === "1"; } catch (e) { return false; } };
 // 「3日より前」：案件・★・検索で絞り込んでいる間は開く（隠れたままだと、探しているものがあることに気づけない）。戻したら、もとの開け閉めに

@@ -20,6 +20,7 @@ import time
 import webbrowser
 
 import osdep
+from lang import T
 
 BOARD_URL = "http://localhost:" + os.environ.get("SESSION_BOARD_PORT", "4777") + "/"
 
@@ -91,7 +92,7 @@ class Tray:
         self.q = queue.Queue()
         self.hwnd = None
         self.ready = threading.Event()
-        self.tip = "セッションボード"
+        self.tip = T("セッションボード")
         self.attention = False
 
     def start(self):
@@ -249,8 +250,8 @@ def status(tip, attention):
 
 
 if __name__ == "__main__":
-    ok = toast(sys.argv[1] if len(sys.argv) > 1 else "セッションボード",
-               sys.argv[2] if len(sys.argv) > 2 else "通知のテストです", warn=True)
+    ok = toast(sys.argv[1] if len(sys.argv) > 1 else T("セッションボード"),
+               sys.argv[2] if len(sys.argv) > 2 else T("通知のテストです"), warn=True)
     print("shown" if ok else "failed")
     time.sleep(10)
     if _tray:

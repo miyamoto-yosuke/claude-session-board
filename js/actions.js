@@ -9,7 +9,7 @@ function commitDelete(id, keepalive) {
   if (!p) return;
   clearTimeout(p.timer);
   pendingDel.delete(id);
-  fetch(`/api/tasks/${id}`, { method: "DELETE", keepalive: !!keepalive }).catch(() => toast("削除できませんでした"));
+  fetch(`/api/tasks/${id}`, { method: "DELETE", keepalive: !!keepalive }).catch(() => toast(tr("削除できませんでした")));
 }
 function softDelete(id) {
   const t = state && state.tasks.find((x) => x.id === id);
@@ -18,7 +18,7 @@ function softDelete(id) {
   lastDel = id; lastAck = null; lastMove = null;
   render();
   const bar = $("undo");
-  bar.querySelector("span").textContent = `削除しました：${t.text.length > 24 ? t.text.slice(0, 24) + "…" : t.text}`;
+  bar.querySelector("span").textContent = tr`削除しました：${t.text.length > 24 ? t.text.slice(0, 24) + "…" : t.text}`;
   bar.classList.add("show");
 }
 // 済みにしたあと8秒間、その場で戻せるようにする（続けて片付けるときの押し間違いのため）
@@ -27,7 +27,7 @@ let lastAck = null;  // 直前に済みにしたセッション（1件でも、�
 function setAcked(sids, on) {
   for (const sid of sids) {
     const s = state.sessions.find((x) => x.session_id === sid);
-    if (s) { s.acked = on; s.kind = on ? "acked" : "idle"; s.label = on ? "済み" : "完了"; s.lane = on ? "done" : "you"; }
+    if (s) { s.acked = on; s.kind = on ? "acked" : "idle"; s.label = on ? tr("済み") : tr("完了"); s.lane = on ? "done" : "you"; }
     clearTimeout(leaving.get(sid)); leaving.delete(sid);
     if (on) leaving.set(sid, setTimeout(() => { leaving.delete(sid); render(); }, UNDO_MS));
   }
@@ -38,8 +38,8 @@ function setAcked(sids, on) {
 function showUndoAck(sids) {
   lastAck = sids; lastDel = null; lastMove = null;
   const s = state.sessions.find((x) => x.session_id === sids[0]);
-  const bar = $("undo"), name = (s && (s.title || base(s.cwd))) || "セッション";
-  bar.querySelector("span").textContent = sids.length > 1 ? `${sids.length} 件を済みにしました` : `済みにしました：${name.length > 24 ? name.slice(0, 24) + "…" : name}`;
+  const bar = $("undo"), name = (s && (s.title || base(s.cwd))) || tr("セッション");
+  bar.querySelector("span").textContent = sids.length > 1 ? tr`${sids.length} 件を済みにしました` : tr`済みにしました：${name.length > 24 ? name.slice(0, 24) + "…" : name}`;
   bar.classList.add("show");
   clearTimeout(showUndoAck.t);
   showUndoAck.t = setTimeout(() => { if (lastAck === sids) { lastAck = null; hideUndo(); } }, UNDO_MS);
@@ -209,11 +209,11 @@ document.addEventListener("focusout", (e) => {
 // ---- 通知 ----
 let notifyOn = false;
 try { notifyOn = localStorage.getItem("notify") === "1" && Notification.permission === "granted"; } catch (e) {}
-function updateNotifyBtn() { $("notify").textContent = "通知: " + (notifyOn ? "オン" : "オフ"); }
+function updateNotifyBtn() { $("notify").textContent = tr("通知: ") + (notifyOn ? tr("オン") : tr("オフ")); }
 updateNotifyBtn();
 $("notify").onclick = async () => {
   if (!notifyOn && Notification.permission !== "granted") {
-    if ((await Notification.requestPermission()) !== "granted") return toast("ブラウザで通知が許可されませんでした");
+    if ((await Notification.requestPermission()) !== "granted") return toast(tr("ブラウザで通知が許可されませんでした"));
   }
   notifyOn = !notifyOn;
   try { localStorage.setItem("notify", notifyOn ? "1" : "0"); } catch (e) {}
@@ -225,7 +225,7 @@ function notifyChanges(kinds) {
       const before = prevKind[sid];
       if (!before || before.label === k.label) continue;
       if (k.kind === "attention" || (k.kind === "idle" && before.kind === "running")) {
-        new Notification(`${k.label}: ${k.title || sid.slice(0, 8)}`, { body: "セッションボード", tag: sid });
+        new Notification(`${k.label}: ${k.title || sid.slice(0, 8)}`, { body: tr("セッションボード"), tag: sid });
       }
     }
   }
@@ -235,7 +235,7 @@ function notifyChanges(kinds) {
 // ---- 操作 ----
 async function api(method, url, body) {
   const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
-  if (!r.ok) toast("保存できませんでした");
+  if (!r.ok) toast(tr("保存できませんでした"));
   return r;
 }
 function toast(msg) {
@@ -257,7 +257,7 @@ document.addEventListener("submit", (e) => {
     const to = f.dataset.sec || addView();
     if (to === "fable") body.model = "fable";
     body.later = to === "later";  // タスク欄は、見ている一覧（今やる／あとで）に入れる
-    if (to === "session" || to === "spare") toast("「今やる」に追加しました");
+    if (to === "session" || to === "spare") toast(tr("「今やる」に追加しました"));
   }
   api("POST", "/api/tasks", body).then((r) => (r.ok ? r.json() : null)).then((d) => {
     if (!d || !d.id) return;

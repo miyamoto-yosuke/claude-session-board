@@ -11,7 +11,8 @@ of "next tasks" beside them.
 *The board with made-up sample data — see [Try it without installing](#try-it-without-installing).*
 
 > **Status.** This is a personal tool that one person uses every day, published in case it is useful to
-> others. The screen text is in Japanese. It is developed on Windows, the test suite and a full
+> others. The screen, notifications and commands come in English and Japanese ([Language](#language)); code
+> comments and logs are in Japanese. It is developed on Windows, the test suite and a full
 > hook → server → restart round trip also pass on Linux, and it has been checked once on a real Mac
 > (macOS 26, Python 3.14: install, start, restart, notifications and session names all worked). Expect rough edges.
 
@@ -108,6 +109,7 @@ Then delete the folder, and `~/.claude/status/` if you do not want to keep the d
 | `SESSION_BOARD_DIR` | Where the database and logs live | `~/.claude/status` |
 | `SESSION_BOARD_APP_DATA` | Folder(s) where the Claude desktop app keeps its data, if it is not found automatically | per OS |
 | `SESSION_BOARD_SKIP` | Set it in a session you do not want on the board | unset |
+| `SESSION_BOARD_LANG` | Language, `en` or `ja` (see [Language](#language)) | from the OS |
 
 The Claude desktop app's data is looked for in `%LOCALAPPDATA%\Claude-Data\*` and `%APPDATA%\Claude` on Windows,
 `~/Library/Application Support/Claude` on macOS, and `~/.config/Claude` on Linux. The board only reads it
@@ -131,6 +133,34 @@ The Claude desktop app's data is looked for in `%LOCALAPPDATA%\Claude-Data\*` an
 
 The server listens on localhost only and has no login: anyone who can run programs as you on this machine can
 read the board. Do not expose the port to a network.
+
+## Language
+
+The board speaks English or Japanese. The language is chosen once per machine, in this order:
+
+1. the `SESSION_BOARD_LANG` environment variable (`en` or `ja`),
+2. the file `~/.claude/status/board_lang`, containing the one word `en` or `ja`,
+3. the display language of the OS: Japanese gives `ja`, anything else gives `en`.
+
+To choose it yourself, write the file and restart the board (the file is the easy way: the hooks and the
+server both read it, wherever they are started from):
+
+```sh
+echo en > ~/.claude/status/board_lang
+python3 restart.py
+```
+
+- It is per machine, not per browser. Part of the text (card labels, notifications, the reasons on the Tidy
+  tab) is made by the server and the hooks, so the page would otherwise mix two languages. The phone copy
+  uses the same language.
+- Text recorded before you switched (a card's last line, for example) stays as it was recorded.
+- The one-line summaries of replies are written by a model, which is asked to answer in the board's language.
+- Still Japanese only: the desktop panel (`mod/`) and the short list it returns, the checker's output, logs
+  and code comments. macOS language detection is written but has not been checked on a real Mac.
+
+Japanese is the source text. In the code, a Japanese sentence wrapped in `T("…")` (Python) or `tr("…")` /
+`` tr`…` `` (page scripts) is looked up in `lang_en.py` / `js/en.js`. `python3 check.py` fails when a wrapped
+sentence has no English, when a visible Japanese sentence is not wrapped, or when a dictionary entry is unused.
 
 ## Changing it
 

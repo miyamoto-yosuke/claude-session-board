@@ -16,6 +16,7 @@ sys.path.insert(0, HERE)
 import db  # noqa: E402
 import hook  # noqa: E402
 import osdep  # noqa: E402
+from lang import T  # noqa: E402
 
 PORT = hook.BOARD_PORT
 
@@ -60,18 +61,18 @@ def main():
     if listening():
         pid = pid_listening() or pid_from_file()
         if not pid or not is_python(pid):
-            print(f"{PORT}番で待ち受けているのが、ボードのサーバー（python）か確かめられませんでした（PID {pid}）。止めずに終わります。")
+            print(T("{port}番で待ち受けているのが、ボードのサーバー（python）か確かめられませんでした（PID {pid}）。止めずに終わります。", port=PORT, pid=pid))
             return 1
         os.kill(pid, signal.SIGTERM)
         if not wait(False, 5):
-            print(f"サーバー（PID {pid}）が止まりませんでした。")
+            print(T("サーバー（PID {pid}）が止まりませんでした。", pid=pid))
             return 1
-        print(f"止めました（PID {pid}）。")
+        print(T("止めました（PID {pid}）。", pid=pid))
     hook.ensure_server()
     if not wait(True, 10):
-        print("起動を確かめられませんでした。~/.claude/status/server.log を見てください。")
+        print(T("起動を確かめられませんでした。~/.claude/status/server.log を見てください。"))
         return 1
-    print(f"起動しました: http://127.0.0.1:{PORT}/ （PID {pid_listening()}）")
+    print(T("起動しました: {url} （PID {pid}）", url=f"http://127.0.0.1:{PORT}/", pid=pid_listening()))
     return 0
 
 

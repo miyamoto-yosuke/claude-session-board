@@ -40,6 +40,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import autotasks  # noqa: E402
 import db  # noqa: E402
+import lang  # noqa: E402
 import notifier  # noqa: E402
 import osdep  # noqa: E402
 import placing  # noqa: E402
@@ -47,6 +48,7 @@ import remote_push  # noqa: E402
 import shortlist  # noqa: E402
 import summarize  # noqa: E402
 import triage  # noqa: E402
+from lang import T  # noqa: E402
 
 PORT = int(os.environ.get("SESSION_BOARD_PORT", 4777))
 DEMO = bool(os.environ.get("SESSION_BOARD_DEMO"))  # 見本のボード（tools/demo.py）：作りもののデータを見せる
@@ -118,10 +120,12 @@ class AppSessions:
     PATTERN = "local_*.json"   # 置き場は OS ごとに違う（osdep.app_data_roots）
 
     def __init__(self):
-        self.files = {}   # path -> (mtime, app_id, cli_id, last_cli_id, title, run, web, prior_cli_ids)
+        self.files = {}   # path -> (mtime, app_id, cli_id, last_cli_id, title, run, web, prior_cli_ids, remote)
         self.names = {}
         self.app_ids = {}
         self.web = {}     # Claude Code のセッションID -> Remote Control のページの番地
+        self.remote = {}  # Claude Code のセッションID -> 動かすと Remote Control が入るか（True・False。分からないものは無い）
+        self.task_sids = set()  # 自動タスクが始めたセッションの ID
         self.task_runs = {}  # 自動タスクのID -> 実行の list（新しい順）
         self.at = 0
         self.lock = threading.Lock()
@@ -153,7 +157,8 @@ class AppSessions:
                            "detail": pts.get("status_detail"), "needs": pts.get("needs_action"), "wrap": wrap.get("description")}
                 self.files[p] = (m, d.get("sessionId"), d.get("cliSessionId"), d.get("lastAssistantCliSessionId"),
                                  str(d.get("title") or "").strip(), run, shortlist.web_url(d),
-                                 tuple(x for x in d.get("priorCliSessionIds") or [] if isinstance(x, str)))
+                                 tuple(x for x in d.get("priorCliSessionIds") or [] if isinstance(x, str)),
+                                 "archived" if d.get("isArchived") else shortlist.remote_on(d))
             for p in [p for p in self.files if p not in seen]:
                 del self.files[p]
             names, app_ids = {}, {}
@@ -168,6 +173,16 @@ class AppSessions:
             for entry in self.files.values():
                 if entry[6] and entry[2]:
                     web[entry[2]] = entry[6]
+            # 動かすと Remote Control が入るか。入るセッションが 1 つも無い PC（Remote Control を使っていない・アプリがこの項目を
+            # 書かない）では、印を出さない。1 つでもあれば、項目の無いファイル（古いセッション）は「入らない」と読む
+            remote = {}
+            if any(entry[8] is True for entry in self.files.values()):
+                for pick in (lambda e: e[7], lambda e: (e[3],), lambda e: (e[2],)):   # 番地と同じ順（後のものを優先）
+                    for entry in self.files.values():
+                        if entry[8] != "archived":
+                            for sid in pick(entry):
+                                if sid:
+                                    remote[sid] = bool(entry[8])
             for _, app_id, _, last, title, *_ in self.files.values():
                 if last:
                     if title:
@@ -186,13 +201,19 @@ class AppSessions:
                     runs.setdefault(entry[5]["task"], []).append(entry[5])
             for lst in runs.values():
                 lst.sort(key=lambda r: r["at"], reverse=True)
-            self.names, self.app_ids, self.task_runs, self.web, self.at = names, app_ids, runs, web, time.time()
+            self.task_sids = {sid for entry in self.files.values() if entry[5] for sid in (entry[2], entry[3]) if sid}
+            self.names, self.app_ids, self.task_runs, self.web, self.remote, self.at = names, app_ids, runs, web, remote, time.time()
             return names
 
     def web_links(self):
         """Claude Code のセッションID → Remote Control のページの番地（アーカイブ済みと、つながったことのないものは無い）"""
         self.titles()
         return self.web
+
+    def remote_on(self, sid):
+        """Claude Code のセッションID → 動かすと Remote Control が入るか（True・False）。分からないものは None"""
+        self.titles()
+        return self.remote.get(sid)
 
     def runs(self):
         """自動タスクのID → そのタスクが始めたセッション（新しい順）"""
@@ -335,7 +356,7 @@ class LastActivity:
                 if rec.get("isApiErrorMessage"):
                     content = (rec.get("message") or {}).get("content") or []
                     text = " ".join(c.get("text", "") for c in content if isinstance(c, dict)).strip()
-                    info["error"] = text or str(rec.get("error") or "API エラー")
+                    info["error"] = text or str(rec.get("error") or T("API エラー"))
                 return info
             if span >= size:
                 break
@@ -526,12 +547,12 @@ def check_background(con):
         for r in rows:
             pending = db.bg_pending(con, r["session_id"], r["transcript_path"], now)
             if pending:
+                detail = T("裏で作業中（{n}件）: {first}", n=len(pending), first=pending[0])
                 con.execute("UPDATE sessions SET detail = ? WHERE session_id = ? AND detail != ?",
-                            (f"裏で作業中（{len(pending)}件）: {pending[0]}", r["session_id"],
-                             f"裏で作業中（{len(pending)}件）: {pending[0]}"))
+                            (detail, r["session_id"], detail))
             else:
-                con.execute("UPDATE sessions SET state = 'idle', detail = '応答完了（裏の作業も終了）' WHERE session_id = ?",
-                            (r["session_id"],))
+                con.execute("UPDATE sessions SET state = 'idle', detail = ? WHERE session_id = ?",
+                            (T("応答完了（裏の作業も終了）"), r["session_id"]))
                 changed = True
         if changed:
             db.bump(con)
@@ -570,9 +591,9 @@ def sweep_stale(con):
     con.execute("BEGIN IMMEDIATE")
     try:
         con.execute(
-            "UPDATE sessions SET state = 'ended', detail = '自動終了（24時間更新なし）', ended_at = ? "
+            "UPDATE sessions SET state = 'ended', detail = ?, ended_at = ? "
             "WHERE state IN ('running', 'permission') AND updated_at < ?",
-            (now, limit),
+            (T("自動終了（24時間更新なし）"), now, limit),
         )
         db.bump(con)
         con.execute("COMMIT")
@@ -670,8 +691,8 @@ def group_automated(con, sessions, now, hidden):
         if running:
             lead["state"] = "running"
         lead["auto_count"] = len(items)
-        lead["detail"] = (f"自動実行（SDK）：{running}件が動作中・直近1時間に{hour}回" if running
-                          else f"自動実行（SDK）：直近1時間に{hour}回")
+        lead["detail"] = (T("自動実行（SDK）：{running}件が動作中・直近1時間に{hour}回", running=running, hour=hour) if running
+                          else T("自動実行（SDK）：直近1時間に{hour}回", hour=hour))
         rest.append(lead)
     return rest
 
@@ -706,7 +727,7 @@ def snapshot(con):
                 "session_id": sid, "transcript_path": path, "inferred": True, "automated": automated,
                 "state": inferred_state(ts, info, now), "updated_at": ts, "prompt_at": None,
                 "detail": info.get("error")
-                or ("自動実行（SDK。フックの記録なし）" if automated else "フックの記録なし（ログから推定）"),
+                or (T("自動実行（SDK。フックの記録なし）") if automated else T("フックの記録なし（ログから推定）")),
             })
 
     app_ids = {r[0]: r[1] for r in con.execute("SELECT session_id, app_id FROM app_sessions")}
@@ -736,16 +757,20 @@ def snapshot(con):
             out.append({
                 "session_id": r[0], "state": "idle", "title": r[1] or r[0][:8], "cwd": r[2],
                 "updated_at": r[3], "prompt_at": None, "stars": starred.get(r[0], 0),
-                "detail": "まだ動いていないセッション（最初の指示で記録が始まります）",
+                "detail": T("まだ動いていないセッション（最初の指示で記録が始まります）"), "unstarted": True,
             })
     acks = {r[0]: r[1] for r in con.execute("SELECT session_id, ts FROM acks")}
     sums = {r["session_id"]: r for r in con.execute(
         "SELECT session_id, kind, ask, asks, forced, stamp FROM summaries WHERE state = 'done'")}
     topics = {r["session_id"]: r for r in con.execute("SELECT * FROM topics")}
     cases, missing = {}, []
+    started = osdep.app_started()
     for s in out:
         s["can_send"] = s["session_id"] in app or bool(app_sessions.app_id(s["session_id"]))
         s["app_link"] = app.get(s["session_id"])
+        s["phone"] = placing.phone(s, app_sessions.remote_on(s["session_id"]), started)   # スマホから使えるか（カードの印）
+        if s["session_id"] in app_sessions.task_sids:
+            s["task_run"] = True   # 自動タスクが始めたセッション（終わると止まるのがふつうなので、画面は「停止中」の印を出さない）
         # どの区画に出すか（placing.py の1か所で決める。ボードとパネルはこの結果を描くだけ）
         ack = acks.get(s["session_id"])
         # フックの記録がないセッションは、確認したあとにログが動いたら「確認済み」を外す
@@ -785,14 +810,14 @@ def snapshot(con):
         s["carried"] = bool(c and c["carried"])        # 持ち越し（返事・作業が必要なまま、日をまたいだ）
         if sm and c["kind"] == "idle":
             # 手で「返事・作業が必要」へ移した報告は「確認」と出す
-            s["label"] = "確認" if need == "ask" and sm["kind"] == "report" else summarize.label(sm["kind"], len(s["asks"]))
+            s["label"] = T("確認") if need == "ask" and sm["kind"] == "report" else summarize.label(sm["kind"], len(s["asks"]))
     topic_material.update(case=cases, missing=sorted(missing, reverse=True))
     tz_offset = datetime.now().astimezone().utcoffset().total_seconds()  # 日時表示用（パネルは UTC で動くことがある）
     try:
         # 自動タスク（アプリのスケジュール実行）：予定と、前回の実行の状態（autotasks.py）
         auto = autotasks.build(now, app_sessions.runs(), {s["session_id"]: s for s in out})
     except Exception as err:
-        print(f"自動タスクの一覧を作れませんでした: {err!r}", file=sys.stderr)
+        print(T("自動タスクの一覧を作れませんでした: {err}", err=repr(err)), file=sys.stderr)
         auto = []
     return {"rev": db.rev(con), "now": now, "tz_offset": tz_offset, "dev": DEV, "demo": DEMO, "sessions": out, "tasks": tasks, "autotasks": auto,
             "usage": db.usage_pace(con, now), "fable": db.fable_state(con, now), "pending_summaries": pending_summaries(con, now)}
@@ -815,13 +840,14 @@ def shown_prompt(detail):
     2026-12-24 より前の記録は、内部の書式がそのまま入っているので、ここで読み替える（記録は14日で消える）。"""
     head, _, text = (detail or "").partition(": ")
     text = text.strip()
-    if not text or not head.startswith(("指示", "自動タスク")):
+    # 見出しは、記録したときの言葉で入っている（日本語か英語）。どちらでも読めるようにする
+    if not text or not head.startswith(("指示", "自動タスク", T("指示"), T("自動タスク"))):
         return None
-    if head == "自動タスク":
-        return "自動タスク " + text
+    if head in ("自動タスク", T("自動タスク")):
+        return T("自動タスク") + " " + text
     m = re.match(r'<scheduled-task\b[^>]*\bname="([^"]*)"', text)
     if m:
-        return "自動タスク " + m.group(1)
+        return T("自動タスク") + " " + m.group(1)
     if text.startswith(("<agent-message", "<side-sessions-event", "<ci-monitor-event")):
         return None
     text = re.sub(r"<(widget_context_hint|artifact-view-context)\b.*", " ", text, flags=re.S)  # 120字で切れていて、閉じは無い
@@ -865,7 +891,7 @@ def claim_topic(con, now):
                     " ON CONFLICT(session_id) DO UPDATE SET tries = CASE WHEN COALESCE(claimed_at, 0) < ? THEN 1 ELSE tries + 1 END,"
                     " claimed_at = excluded.claimed_at", (sid, now, asked))
         return {"session_id": sid, "stamp": 0, "model": summarize.MODEL, "max_tokens": summarize.TOPIC_MAX_TOKENS,
-                "system": summarize.TOPIC_SYSTEM,
+                "system": summarize.topic_system(),
                 "prompt": summarize.topic_prompt(prompts or [row["first_prompt"] or ""], topic_material["case"].get(sid, ""),
                                                  (t and t["topic"]) or "", row["hint"] or "")}
     return None
@@ -936,6 +962,8 @@ class Handler(BaseHTTPRequestHandler):
             body = board_file(name)
             if body is None:
                 return self.send_json({"error": "not found"}, 404)
+            if name == "board.html":
+                body = lang.page(body)   # 画面の言葉（js/lang.js が <html lang> を見る）
             self.send_response(200)
             self.send_header("Content-Type", BOARD_TYPES[os.path.splitext(name)[1]])
             self.send_header("Content-Length", str(len(body)))
@@ -1145,7 +1173,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise
                 if r:
                     item = {"session_id": r["session_id"], "stamp": r["stamp"], "model": summarize.MODEL,
-                            "max_tokens": summarize.MAX_TOKENS, "system": summarize.SYSTEM,
+                            "max_tokens": summarize.MAX_TOKENS, "system": summarize.system(),
                             "prompt": summarize.prompt_for(r["text"])}
                 self.send_json({"item": item})
             elif len(p) == 4 and p[:2] == ["api", "sessions"] and p[3] == "need":
@@ -1174,7 +1202,7 @@ class Handler(BaseHTTPRequestHandler):
                                 (got["kind"], got["ask"], json.dumps(got["asks"], ensure_ascii=False), now, p[2]))
                     db.bump(con)
                 else:
-                    err = str(body.get("error") or "答えを読み取れませんでした")[:200]
+                    err = str(body.get("error") or T("答えを読み取れませんでした"))[:200]
                     state = "error" if row["tries"] >= summarize.MAX_TRIES else "pending"
                     con.execute("UPDATE summaries SET state = ?, claimed_at = NULL, error = ? WHERE session_id = ?",
                                 (state, err, p[2]))
@@ -1185,8 +1213,8 @@ class Handler(BaseHTTPRequestHandler):
                 changed = False
                 con.execute("BEGIN IMMEDIATE")  # 複数のセッションのパネルが同時に引き取っても、1件を2回渡さない
                 # 引き取ったまま2分たったもの：送れたか分からないので、そう表示する
-                n = con.execute("UPDATE tasks SET send_state = 'error', send_error = '送れたか確認できませんでした' "
-                                "WHERE send_state = 'sending' AND sent_at < ?", (now - 120,)).rowcount
+                n = con.execute("UPDATE tasks SET send_state = 'error', send_error = ? "
+                                "WHERE send_state = 'sending' AND sent_at < ?", (T("送れたか確認できませんでした"), now - 120)).rowcount
                 changed = changed or n > 0
                 out = []
                 for t in con.execute("SELECT id, session_id, text FROM tasks WHERE send_state = 'requested' AND done = 0").fetchall():
@@ -1196,7 +1224,7 @@ class Handler(BaseHTTPRequestHandler):
                         row = (app_sessions.app_id(t["session_id"]),)  # パネルが知らせていなくても、アプリのファイルから分かる
                     if not row:
                         con.execute("UPDATE tasks SET send_state = 'error', send_error = ?, sent_at = ? WHERE id = ?",
-                                    ("送り先のセッションが分かりません（そのセッションを一度開くと送れるようになります）", now, t["id"]))
+                                    (T("送り先のセッションが分かりません（そのセッションを一度開くと送れるようになります）"), now, t["id"]))
                     else:
                         con.execute("UPDATE tasks SET send_state = 'sending', send_error = NULL, sent_at = ? WHERE id = ?", (now, t["id"]))
                         out.append({"task_id": t["id"], "app_id": row[0], "session_id": t["session_id"], "text": t["text"]})
@@ -1208,7 +1236,7 @@ class Handler(BaseHTTPRequestHandler):
             elif len(p) == 4 and p[:2] == ["api", "tasks"] and p[3] == "sent":
                 ok = bool(body.get("ok"))
                 con.execute("UPDATE tasks SET send_state = ?, send_error = ?, sent_at = ? WHERE id = ?",
-                            ("sent" if ok else "error", None if ok else str(body.get("error") or "送れませんでした")[:300],
+                            ("sent" if ok else "error", None if ok else str(body.get("error") or T("送れませんでした"))[:300],
                              time.time(), p[2]))
                 if ok:
                     # 送った指示は、そのセッションの仕事になった。タスクとしては済みにする（結果は、そのセッションの応答として
@@ -1251,7 +1279,7 @@ class Handler(BaseHTTPRequestHandler):
                 except ValueError:
                     text = None
                 if not text:
-                    return self.send_json({"error": "その日付は付けられません"}, 400)
+                    return self.send_json({"error": T("その日付は付けられません")}, 400)
                 con.execute("UPDATE tasks SET text = ? WHERE id = ?", (text, p[2]))
                 db.forget_day(con, int(p[2]))
                 if not row["session_id"]:
@@ -1344,14 +1372,14 @@ def main():
         if not DEV:
             db.backup(con)  # 1日1回の写し（タスクは、この DB にしか無い）
     except Exception as err:
-        print(f"掃除に失敗しました: {err!r}", file=sys.stderr)
+        print(T("掃除に失敗しました: {err}", err=repr(err)), file=sys.stderr)
     con.close()
     # Windows では SO_REUSEADDR があると同じポートに二重に起動できてしまい、古いサーバーが応答し続ける
     ThreadingHTTPServer.allow_reuse_address = not osdep.WINDOWS
     try:
         server = QuietServer(("127.0.0.1", PORT), Handler)
     except OSError:
-        print(f"ポート {PORT} は使用中です（すでに起動している可能性があります）。", file=sys.stderr)
+        print(T("ポート {port} は使用中です（すでに起動している可能性があります）。", port=PORT), file=sys.stderr)
         return
     server.daemon_threads = True
     try:
@@ -1381,7 +1409,7 @@ def main():
     if not DEV:  # 試し用のボードからは、通知を出さない（本物と二重になる）
         notifier.Notifier(title_of, before_tick, lambda now: autotasks.missed(now, app_sessions.runs())).start()
         remote_push.start()  # 設定があるときだけ、写しを Cloudflare に送る（README「Cloudflare に置く」）
-    print(f"セッションボード: http://127.0.0.1:{PORT}/", flush=True)
+    print(T("セッションボード: {url}", url=f"http://127.0.0.1:{PORT}/"), flush=True)
     server.serve_forever()
 
 
